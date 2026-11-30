@@ -16,6 +16,7 @@ import { protectedAppRoutes } from './routes';
 import LanguageWrapper from './LanguageWrapper';
 import { server } from '../mocks/server';
 import { ApiUrl } from '../apis/endpoints';
+import { removeAccessToken } from '../util/accessToken';
 import { oAuthLogin } from '../util/googleAuth';
 import { consumeLoginReturn } from '../util/loginReturn';
 import i18n from '../i18n';
@@ -234,7 +235,29 @@ describe('새 탐색 경로와 인증 연결', () => {
     },
   );
 
-  it('보호 경로에 머무는 중 다른 탭에서 로그아웃되면 즉시 소개 화면으로 이동한다', async () => {
+  it('현재 탭에서 로그아웃하면 로그인 확인 없이 소개로 이동하고 새 방문에서는 로그인을 요청한다', async () => {
+    localStorage.setItem('accessToken', 'test-token');
+    localStorage.setItem('memberId', '1');
+    const router = renderAt('/table/customize/5');
+
+    const onHome = vi.fn();
+    const unsubscribe = router.subscribe(({ location }) => {
+      if (location.pathname === '/') onHome(location.state);
+    });
+    act(() => removeAccessToken());
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    unsubscribe();
+    expect(onHome).toHaveBeenNthCalledWith(1, null);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await act(async () => {
+      await router.navigate('/dashboard');
+    });
+    await screen.findByRole('dialog', { name: '로그인이 필요합니다' });
+  });
+
+  it('다른 탭에서 로그아웃되면 로그인 확인 없이 즉시 소개 화면으로 이동한다', async () => {
     localStorage.setItem('accessToken', 'test-token');
     localStorage.setItem('memberId', '1');
     const router = renderAt('/dashboard');
@@ -242,6 +265,10 @@ describe('새 탐색 경로와 인증 연결', () => {
       expect(router.state.location.pathname).toBe('/dashboard'),
     );
 
+    const onHome = vi.fn();
+    const unsubscribe = router.subscribe(({ location }) => {
+      if (location.pathname === '/') onHome(location.state);
+    });
     act(() => {
       localStorage.removeItem('accessToken');
       window.dispatchEvent(new StorageEvent('storage', { key: 'accessToken' }));
@@ -249,5 +276,7 @@ describe('새 탐색 경로와 인증 연결', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(router.state.historyAction).toBe('REPLACE');
+    unsubscribe();
+    expect(onHome).toHaveBeenNthCalledWith(1, null);
   });
 });

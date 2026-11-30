@@ -1,5 +1,5 @@
 import { Navigate, useLocation, useParams } from 'react-router-dom';
-import { PropsWithChildren, useSyncExternalStore } from 'react';
+import { PropsWithChildren, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GUEST_TABLE_ID } from '../hooks/useEnsureGuestTable';
 import { getAccessToken } from '../util/accessToken';
@@ -37,6 +37,9 @@ export default function ProtectedRoute(props: ProtectedRouteProps) {
     getAccessTokenSnapshot,
   );
   const location = useLocation();
+  const [authenticatedLocationKey, setAuthenticatedLocationKey] = useState<
+    string | null
+  >(null);
   const currentLang = i18n.resolvedLanguage ?? i18n.language;
   const lang = isSupportedLang(currentLang) ? currentLang : DEFAULT_LANG;
   const homePath = buildLangPath('/', lang);
@@ -45,23 +48,30 @@ export default function ProtectedRoute(props: ProtectedRouteProps) {
     return children;
   }
 
-  if (!isAuthenticated) {
-    setLoginTrigger({
-      trigger_page: location.pathname,
-      trigger_context: 'protected_route',
-    });
-    return (
-      <Navigate
-        to={homePath}
-        state={{
-          loginRequest: {
-            path: `${location.pathname}${location.search}${location.hash}`,
-          },
-        }}
-        replace
-      />
-    );
+  if (isAuthenticated) {
+    if (authenticatedLocationKey !== location.key) {
+      setAuthenticatedLocationKey(location.key);
+    }
+    return children;
   }
 
-  return children;
+  if (authenticatedLocationKey === location.key) {
+    return <Navigate to={homePath} replace />;
+  }
+
+  setLoginTrigger({
+    trigger_page: location.pathname,
+    trigger_context: 'protected_route',
+  });
+  return (
+    <Navigate
+      to={homePath}
+      state={{
+        loginRequest: {
+          path: `${location.pathname}${location.search}${location.hash}`,
+        },
+      }}
+      replace
+    />
+  );
 }
