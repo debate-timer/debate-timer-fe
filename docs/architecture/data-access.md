@@ -16,13 +16,21 @@ API를 직접 호출함. 구현 형식과 테스트 규칙은
 
 `src/apis/axiosInstance.ts`가 단일 Axios 인스턴스의 base URL, 기본 10초 timeout, JSON
 헤더, credential, 인증·응답 interceptor를 소유함. request interceptor가 access
-token을 붙임. 첫 401은 `_retry`로 제한하고 재발급에 성공하면 원래 요청을 다시
-보냄. 재발급이 실패하면 인증 상태를 정리하고 홈으로 이동함. 온라인 상태의 GET
+token을 붙임. 첫 401은 `_retry`로 제한하고, 요청 시 `Authorization` 헤더와 현재
+`accessToken`이 모두 있으며 인증 경계(`/api/member`, `/api/member/reissue`,
+`/api/member/logout`)가 아닌 경우에만 Single-flight(`inFlightReissue`)로 토큰을
+1회 재발급해 성공하면 대기 요청들을 다시 보냄. 재발급 요청도 기본 10초 timeout을
+적용하며, 비어 있지 않은 새 토큰을 받은 경우에만 저장함. 재발급이 실패하면 인증
+상태를 정리하고 홈으로 이동함. 온라인 상태의 GET
 요청이 응답 없이 타임아웃(`ECONNABORTED`, `ETIMEDOUT`)으로 실패하면 Sentry 수집
 전에 `_timeoutRetry`로 1회 자동 재시도함. 비-GET·`expectedMemberId` 결속 요청·HTTP 응답 오류·취소·오프라인·계정
 전환 요청은 재시도하지 않으며, 재시도까지 실패한 경우에만 오류를 수집·전달함.
 
 계정에 결속해야 하는 요청은 `RequestOptions.expectedMemberId`에 시작 계정을 보존함. 이 값은 Axios 내부 메타데이터이며 HTTP header·body·query로 전송하지 않음. 해당 옵션이 있는 요청은 실제 전송 전·응답 수신·401 재발급 전후에 현재 회원 ID와 토큰 존재를 확인함. 계정 변경·로그아웃 시 취소하고, 이전 요청의 재발급 결과로 새 계정 토큰을 교체하거나 인증을 정리하지 않음. 같은 계정의 토큰 재발급은 허용하며 옵션 없는 기존 API의 재발급 동작은 유지함.
+
+브라우저가 `withCredentials` 요청에서 `HttpOnly` 인증 쿠키를 처리함. `POST /api/member/reissue`는 `refreshToken` 쿠키가 없거나 공백·만료·무효이면 `401`을 반환함. HTTP 인터셉터는 이 응답을 재발급 실패로 처리하고 Sentry에 보고하지 않음. [백엔드 PR #349](https://github.com/debate-timer/debate-timer-be/pull/349)
+
+`POST /api/member/logout`은 액세스 토큰과 `refreshToken` 쿠키의 유무·만료 상태와 관계없이 `204`와 만료된 `HttpOnly` 쿠키를 반환함. FE는 로그아웃 요청에 `Authorization`을 생략하고 `withCredentials`를 유지함. 요청 전송과 응답 처리는 `expectedAuthRevision`으로 시작한 인증 상태에 결속함.
 
 `src/apis/primitives.ts`의 `request<T>(method, endpoint, data, params)`가 Axios
 호출과 `APIError` 변환(오류 `code` 보존 포함)을 담당함. 도메인 함수는 `src/apis/apis/{domain}.ts`에
