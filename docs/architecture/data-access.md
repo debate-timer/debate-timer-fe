@@ -28,6 +28,10 @@ token을 붙임. 첫 401은 `_retry`로 제한하고, 요청 시 `Authorization`
 
 계정에 결속해야 하는 요청은 `RequestOptions.expectedMemberId`에 시작 계정을 보존함. 이 값은 Axios 내부 메타데이터이며 HTTP header·body·query로 전송하지 않음. 해당 옵션이 있는 요청은 실제 전송 전·응답 수신·401 재발급 전후에 현재 회원 ID와 토큰 존재를 확인함. 계정 변경·로그아웃 시 취소하고, 이전 요청의 재발급 결과로 새 계정 토큰을 교체하거나 인증을 정리하지 않음. 같은 계정의 토큰 재발급은 허용하며 옵션 없는 기존 API의 재발급 동작은 유지함.
 
+브라우저가 `withCredentials` 요청에서 `HttpOnly` 인증 쿠키를 처리함. `POST /api/member/reissue`는 `refreshToken` 쿠키가 없거나 공백·만료·무효이면 `401`을 반환함. HTTP 인터셉터는 이 응답을 재발급 실패로 처리하고 Sentry에 보고하지 않음. [백엔드 PR #349](https://github.com/debate-timer/debate-timer-be/pull/349)
+
+`POST /api/member/logout`은 액세스 토큰과 `refreshToken` 쿠키의 유무·만료 상태와 관계없이 `204`와 만료된 `HttpOnly` 쿠키를 반환함. FE는 로그아웃 요청에 `Authorization`을 생략하고 `withCredentials`를 유지함. 요청 전송과 응답 처리는 `expectedAuthRevision`으로 시작한 인증 상태에 결속함.
+
 `src/apis/primitives.ts`의 `request<T>(method, endpoint, data, params)`가 Axios
 호출과 `APIError` 변환(오류 `code` 보존 포함)을 담당함. 도메인 함수는 `src/apis/apis/{domain}.ts`에
 있으며 공통 URL을 `src/apis/endpoints.ts`의 `ApiUrl`에서 가져옴. 성공 결과는

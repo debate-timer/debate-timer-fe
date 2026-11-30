@@ -11,19 +11,51 @@ import {
 } from './member';
 
 describe('회원 API', () => {
-  it('로그아웃은 인증 헤더·null 본문으로 요청하고 204 응답을 성공으로 판정한다', async () => {
-    localStorage.setItem('accessToken', 'logout-account');
-    localStorage.setItem('memberId', '10');
+  it.each([
+    {
+      scenario: '액세스 토큰과 회원 ID가 모두 있을 때',
+      token: 'logout-account',
+      memberId: '10',
+    },
+    { scenario: '회원 ID만 남았을 때', token: null, memberId: '10' },
+    { scenario: '로컬 인증 정보가 모두 없을 때', token: null, memberId: null },
+  ])(
+    '$scenario 인증 헤더 없이 로그아웃하고 204를 성공으로 처리한다',
+    async ({ token, memberId }) => {
+      if (token) localStorage.setItem('accessToken', token);
+      if (memberId) localStorage.setItem('memberId', memberId);
+      server.use(
+        http.post(`${ApiUrl.member}/logout`, async ({ request }) => {
+          expect(request.headers.get('Authorization')).toBeNull();
+          expect(request.credentials).toBe('include');
+          expect(await request.json()).toBeNull();
+          expect(new URL(request.url).search).toBe('');
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      try {
+        expect(await logout()).toBe(true);
+      } finally {
+        localStorage.clear();
+      }
+    },
+  );
+
+  it('인증 정보 없이 시작한 로그아웃은 전송 전에 로그인하면 취소한다', async () => {
+    const sent = vi.fn();
     server.use(
-      http.post(`${ApiUrl.member}/logout`, async ({ request }) => {
-        expect(request.headers.get('Authorization')).toBe('logout-account');
-        expect(await request.json()).toBeNull();
-        expect(new URL(request.url).search).toBe('');
+      http.post(`${ApiUrl.member}/logout`, () => {
+        sent();
         return new HttpResponse(null, { status: 204 });
       }),
     );
     try {
-      expect(await logout()).toBe(true);
+      const pending = logout();
+      localStorage.setItem('accessToken', 'new-account');
+      localStorage.setItem('memberId', '11');
+
+      await expect(pending).rejects.toMatchObject({ code: 'ERR_CANCELED' });
+      expect(sent).not.toHaveBeenCalled();
     } finally {
       localStorage.clear();
     }

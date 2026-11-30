@@ -27,6 +27,7 @@ export interface RequestOptions {
   timeout?: number;
   expectedMemberId?: string;
   expectedAuthRevision?: number;
+  skipAccessToken?: boolean;
 }
 
 // Low-level http request function

@@ -31,6 +31,7 @@ declare module 'axios' {
     /** 서버에 전송하지 않는 요청 시작 계정 식별자임. */
     expectedMemberId?: string;
     expectedAuthRevision?: number;
+    skipAccessToken?: boolean;
     _retry?: boolean;
     _timeoutRetry?: boolean;
   }
@@ -86,13 +87,15 @@ function shouldRetryTimeoutGetRequest(error: unknown): boolean {
 }
 
 function assertRequestAccount(config?: InternalAxiosRequestConfig): void {
-  if (
-    config?.expectedMemberId !== undefined &&
-    (getMemberId() !== config.expectedMemberId ||
-      !getAccessToken() ||
-      (config.expectedAuthRevision !== undefined &&
-        config.expectedAuthRevision !== getAuthRevision()))
-  ) {
+  const { expectedMemberId, expectedAuthRevision } = config ?? {};
+  const memberChanged =
+    expectedMemberId !== undefined &&
+    (getMemberId() !== expectedMemberId || !getAccessToken());
+  const revisionChanged =
+    expectedAuthRevision !== undefined &&
+    expectedAuthRevision !== getAuthRevision();
+
+  if (memberChanged || revisionChanged) {
     throw new CanceledError('MEMBER_SETTINGS_ACCOUNT_CHANGED', config);
   }
 }
@@ -116,7 +119,7 @@ export const axiosInstance = axios.create({
 // Request interceptor
 axiosInstance.interceptors.request.use((config) => {
   assertRequestAccount(config);
-  const accessToken = getAccessToken();
+  const accessToken = config.skipAccessToken ? null : getAccessToken();
 
   // Access token을 헤더에 붙여 전송
   if (accessToken && config.headers) {
