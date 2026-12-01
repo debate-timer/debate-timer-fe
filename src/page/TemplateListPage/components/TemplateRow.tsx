@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { IoArrowForwardSharp } from 'react-icons/io5';
@@ -101,7 +101,7 @@ async function decodePreview(data: string): Promise<PreviewRow[] | null> {
 }
 
 /**
- * 호버·키보드 포커스·이름 클릭으로 열고 템플릿 행과 오버레이를 마우스가 벗어날 때만 닫음.
+ * 호버·키보드 포커스·이름 클릭/탭으로 열고 마우스 이탈·바깥 터치·동일 이름 재탭·외부 포커스 이동 시 닫음.
  * 첫 열림에서만 디코딩하며 data별 성공·실패 결과를 앱의 Query 캐시에 보존함.
  * 화면 가장자리에 맞춰 위·아래 배치와 너비를 조정하고 긴 표는 내부에서 스크롤함.
  * 토론 시작 링크는 미리보기와 독립적으로 유지하며 잘못된 데이터는 지역 오류로 표시함.
@@ -111,8 +111,28 @@ export default function TemplateRow(props: TemplateRowProps) {
   const { t } = useTranslation();
   const { trackEvent } = useAnalytics();
   const rootRef = useRef<HTMLDivElement>(null);
+  const wasOpenOnPointerDownRef = useRef<boolean | null>(null);
   const previewId = useId();
   const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      wasOpenOnPointerDownRef.current = null;
+      return;
+    }
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !rootRef.current?.contains(event.target)
+      ) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, true);
+    };
+  }, [isOpen]);
   const [placement, setPlacement] = useState({
     left: 0,
     width: 320,
@@ -190,6 +210,14 @@ export default function TemplateRow(props: TemplateRowProps) {
           handleOpen();
         }
       }}
+      onBlur={(event) => {
+        if (
+          event.relatedTarget instanceof Node &&
+          !event.currentTarget.contains(event.relatedTarget)
+        ) {
+          setIsOpen(false);
+        }
+      }}
     >
       <button
         type="button"
@@ -197,7 +225,22 @@ export default function TemplateRow(props: TemplateRowProps) {
         aria-label={t('{{name}} 시간표 미리보기', { name: template.name })}
         aria-expanded={isOpen}
         aria-controls={isOpen ? previewId : undefined}
-        onClick={handleOpen}
+        onPointerDown={(event) => {
+          wasOpenOnPointerDownRef.current =
+            event.pointerType !== 'mouse' ? isOpen : false;
+        }}
+        onPointerCancel={() => {
+          wasOpenOnPointerDownRef.current = null;
+        }}
+        onClick={() => {
+          const shouldClose = wasOpenOnPointerDownRef.current ?? isOpen;
+          wasOpenOnPointerDownRef.current = null;
+          if (shouldClose) {
+            setIsOpen(false);
+            return;
+          }
+          handleOpen();
+        }}
       >
         {template.name}
       </button>
@@ -222,7 +265,7 @@ export default function TemplateRow(props: TemplateRowProps) {
         id={previewId}
         role="region"
         aria-label={t('{{name}} 시간표 미리보기', { name: template.name })}
-        className="absolute z-40 overflow-y-auto text-ui-caption text-neutral-900"
+        className="absolute z-40 text-ui-caption text-neutral-900"
         style={{
           left: placement.left,
           width: placement.width,
