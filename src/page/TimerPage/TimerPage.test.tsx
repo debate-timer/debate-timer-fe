@@ -1,5 +1,5 @@
 import GlobalSettingsProvider from '../../components/GlobalSettingsProvider/GlobalSettingsProvider';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   fireEvent,
   render,
@@ -36,6 +36,31 @@ function renderTimerPage(id = '5') {
   );
   return { ...view, queryClient };
 }
+
+describe('사회자 화면의 자동 꺼짐 방지', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'wakeLock');
+  });
+
+  it.each(['5', 'guest'])(
+    '타이머를 시작하기 전에도 화면을 켜 두고 이탈 시 해제한다 (%s)',
+    async (id) => {
+      const release = vi.fn().mockResolvedValue(undefined);
+      const request = vi.fn().mockResolvedValue({ released: false, release });
+      Object.defineProperty(navigator, 'wakeLock', {
+        configurable: true,
+        value: { request },
+      });
+
+      const { unmount } = renderTimerPage(id);
+
+      expect(request).toHaveBeenCalledExactlyOnceWith('screen');
+      await Promise.resolve();
+      unmount();
+      expect(release).toHaveBeenCalledOnce();
+    },
+  );
+});
 
 describe('TimerPage - 헤더 음소거 아이콘', () => {
   it('슬라이더로 0이 된 뒤 마지막 양수 볼륨을 복원하고 다시 음소거한다', async () => {

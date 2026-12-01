@@ -18,6 +18,7 @@ import { parseRecordingJoin } from '../../util/recordingJoinLink';
 import DefaultLayout from '../../layout/defaultLayout/DefaultLayout';
 import LoadingSpinner from '../../components/LoadingSpinner/LoadingSpinner';
 import { useGetDebateTableDataForShare } from '../../hooks/query/useGetDebateTableDataForShare';
+import useScreenWakeLock from '../../hooks/useScreenWakeLock';
 import { resolveAudienceScreenState } from './hooks/AudienceScreenState';
 import {
   buildLangPath,
@@ -71,6 +72,7 @@ export default function AudienceSharePage() {
 }
 
 function AudienceShareSession() {
+  useScreenWakeLock();
   const { id } = useParams();
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
