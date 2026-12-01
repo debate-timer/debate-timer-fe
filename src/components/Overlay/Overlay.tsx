@@ -37,7 +37,7 @@ const INITIAL_OFFSET = {
  * 움직임 감소 설정에서는 즉시 표시·숨김 처리함.
  * 호출자는 컴포넌트를 유지한 채 isOpen(기본 true)으로 개폐해야 종료 애니메이션을 재생할 수 있음.
  * className으로 바깥 위치·크기를, contentClassName으로 내부 스크롤 영역의 여백·간격을 지정하며 종료 중인 내용은 접근성과 조작 대상에서 제외함.
- * 바깥 면은 둥근 모서리로 클리핑하고 내부 스크롤 영역이 스크롤을 담당해 스크롤바가 모서리 형태를 훼손하지 않음.
+ * 바깥 면은 overflow hidden과 둥근 모서리로 클리핑을 보장하고 내부 스크롤 영역이 스크롤을 담당해 스크롤바가 모서리 형태를 훼손하지 않음.
  * 화면 네 변에서 16px 여백을 유지하도록 위치와 최대 크기를 제한함. 큰 내용은 줄바꿈·내부 스크롤로 처리함.
  * 표시·내용 크기·화면 크기·스크롤·애니메이션 변화에 맞춰 보정하며 전달된 ref와 이벤트는 유지함.
  * 배경 차단·포털·바깥 클릭·Escape·포커스·접근성 역할은 호출자가 용도에 맞게 관리함.
@@ -145,15 +145,19 @@ function OverlaySurface(props: Omit<OverlayProps, 'isOpen'>) {
   const isPresent = useIsPresent();
   const hasAnimation = direction !== 'none' && !shouldReduceMotion;
   const hiddenState = { opacity: 0, ...INITIAL_OFFSET[direction] };
+  const restStyle = { ...style };
+  delete restStyle.overflowX;
+  delete restStyle.overflowY;
 
   return (
     <motion.div
       {...rest}
       ref={setRef}
       style={{
-        ...style,
+        ...restStyle,
         maxWidth: `min(${typeof style?.maxWidth === 'number' ? `${style.maxWidth}px` : (style?.maxWidth ?? '100vw')}, var(--overlay-available-width, calc(100vw - 2rem)))`,
         maxHeight: `min(${typeof style?.maxHeight === 'number' ? `${style.maxHeight}px` : (style?.maxHeight ?? '100dvh')}, var(--overlay-available-height, calc(100dvh - 2rem)))`,
+        overflow: 'hidden',
         overflowWrap: 'anywhere',
       }}
       onUpdate={(latest) => {

@@ -153,4 +153,126 @@ describe('템플릿 시간표 미리보기', () => {
       screen.getByRole('link', { name: '형식 토론하기' }),
     ).toBeInTheDocument();
   });
+
+  it('바깥 영역을 터치하거나 클릭하면 미리보기가 닫힌다', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <div>
+          <button type="button">바깥 영역</button>
+          <TemplateRow
+            organizationName="단체"
+            template={{
+              name: '형식',
+              data: encoding.encodeDebateTableData(TABLE),
+            }}
+          />
+        </div>
+      </QueryClientProvider>,
+    );
+
+    const trigger = screen.getByRole('button', {
+      name: '형식 시간표 미리보기',
+    });
+    fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+    fireEvent.focus(trigger);
+    fireEvent.click(trigger);
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: '바깥 영역' }), {
+      pointerType: 'touch',
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('table')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('열린 상태에서 같은 템플릿 이름을 다시 탭하면 닫히고 다시 탭하면 열린다', async () => {
+    renderRow();
+    const trigger = screen.getByRole('button', {
+      name: '형식 시간표 미리보기',
+    });
+
+    // 모바일 첫 탭: pointerdown -> focus -> click 순서에서도 열려야 함
+    fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+    fireEvent.focus(trigger);
+    fireEvent.click(trigger);
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+
+    // 열린 상태에서 동일 템플릿 이름 재탭 시 닫힘
+    fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+    fireEvent.click(trigger);
+    await waitFor(() =>
+      expect(screen.queryByRole('table')).not.toBeInTheDocument(),
+    );
+
+    // 다시 탭하면 열림
+    fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+    fireEvent.click(trigger);
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+
+  it('미리보기 내부를 터치하거나 클릭해도 닫히지 않는다', async () => {
+    renderRow();
+    const trigger = screen.getByRole('button', {
+      name: '형식 시간표 미리보기',
+    });
+    fireEvent.click(trigger);
+    const table = await screen.findByRole('table');
+
+    fireEvent.pointerDown(table, { pointerType: 'touch' });
+    fireEvent.click(table);
+    expect(screen.getByRole('table')).toBeInTheDocument();
+  });
+
+  it('포커스가 외부 요소로 이동하면 미리보기가 닫힌다', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <div>
+          <TemplateRow
+            organizationName="단체"
+            template={{
+              name: '형식',
+              data: encoding.encodeDebateTableData(TABLE),
+            }}
+          />
+          <button type="button">다음 버튼</button>
+        </div>
+      </QueryClientProvider>,
+    );
+
+    await user.tab();
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+
+    // 같은 행 내부의 토론하기 링크로 이동할 때는 열려 있음
+    await user.tab();
+    expect(screen.getByRole('table')).toBeInTheDocument();
+
+    // 행 바깥의 다음 요소로 포커스가 이동하면 닫힘
+    await user.tab();
+    await waitFor(() =>
+      expect(screen.queryByRole('table')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('미리보기 오버레이는 이중 스크롤 없이 내부 영역에서만 스크롤한다', async () => {
+    renderRow();
+    fireEvent.click(
+      screen.getByRole('button', { name: '형식 시간표 미리보기' }),
+    );
+    const table = await screen.findByRole('table');
+    const outer = screen.getByRole('region', {
+      name: '형식 시간표 미리보기',
+    });
+
+    expect(outer).not.toHaveClass('overflow-y-auto');
+    expect(outer.style.overflow).toBe('hidden');
+    expect(table.parentElement).toHaveClass('overflow-auto');
+  });
 });

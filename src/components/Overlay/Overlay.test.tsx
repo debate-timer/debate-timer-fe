@@ -139,4 +139,25 @@ describe('공용 오버레이', () => {
     expect(inner).not.toBe(outer);
     expect(inner).toHaveClass('overflow-auto', 'space-y-2', 'p-3!');
   });
+
+  it('호출자가 overflow 클래스나 스타일을 넘겨도 바깥 면은 overflow hidden을 유지한다', () => {
+    render(
+      <Overlay
+        aria-label="이중 스크롤 방지 패널"
+        className="overflow-y-auto"
+        style={{ overflow: 'auto', overflowY: 'scroll', maxHeight: 200 }}
+      >
+        <div>항목</div>
+      </Overlay>,
+    );
+
+    const outer = screen.getByLabelText('이중 스크롤 방지 패널');
+    expect(outer.style.overflow).toBe('hidden');
+    expect(outer.style.overflowX).toBe('');
+    expect(outer.style.overflowY).toBe('');
+    expect(getComputedStyle(outer).overflow).toBe('hidden');
+
+    const inner = screen.getByText('항목').parentElement;
+    expect(inner).toHaveClass('overflow-auto');
+  });
 });
