@@ -166,6 +166,49 @@ describe('AudienceSharePage', () => {
     vi.useRealTimers();
   });
 
+  describe('청중 화면의 자동 꺼짐 방지', () => {
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'wakeLock');
+    });
+
+    it('토론 시작을 기다리는 동안 화면을 켜 두고 종료 안내로 이동하면 해제한다', async () => {
+      const release = vi.fn().mockResolvedValue(undefined);
+      const request = vi.fn().mockResolvedValue({ released: false, release });
+      Object.defineProperty(navigator, 'wakeLock', {
+        configurable: true,
+        value: { request },
+      });
+      const waitingState = {
+        chairmanPresence: 'present',
+        connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
+        status: 'waiting',
+        error: null,
+      } as const;
+      mockUseAudienceShareState.mockReturnValue(waitingState);
+      const { rerenderPage } = renderPage('/live/123');
+
+      expect(
+        await screen.findByText('토론 시작을 대기 중입니다.'),
+      ).toBeInTheDocument();
+      expect(request).toHaveBeenCalledExactlyOnceWith('screen');
+      expect(release).not.toHaveBeenCalled();
+
+      mockUseAudienceShareState.mockReturnValue({
+        ...waitingState,
+        status: 'finished',
+      });
+      rerenderPage();
+
+      expect(await screen.findByText('종료 안내 페이지')).toBeInTheDocument();
+      expect(release).toHaveBeenCalledOnce();
+    });
+  });
+
   describe('ID Validation', () => {
     it.each([
       ['/live/abc', 'abc'],

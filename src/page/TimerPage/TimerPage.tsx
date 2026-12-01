@@ -1,5 +1,6 @@
 import { parsePositiveId } from '../../util/headerNavigation';
 import useBeforeUnloadGuard from '../../hooks/useBeforeUnloadGuard';
+import useScreenWakeLock from '../../hooks/useScreenWakeLock';
 import TimerHeader from '../../layout/components/header/TimerHeader';
 import IconButton from '../../components/IconButton/IconButton';
 import { HEADER_ICON_BUTTON_CLASS } from '../../layout/components/header/headerActionStyles';
@@ -72,6 +73,7 @@ export default function TimerPage() {
 
 function TimerPageSession() {
   useBeforeUnloadGuard();
+  useScreenWakeLock();
   const { t, i18n } = useTranslation();
   const pathParams = useParams();
   useEnsureGuestTable(pathParams.id);
