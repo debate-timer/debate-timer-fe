@@ -80,7 +80,7 @@ export default function useSocket() {
    */
   const publish = useCallback(
     (destination: string, body: SocketMessage, headers?: StompHeaders) => {
-      return socketManager.publish(destination, body, headers);
+      socketManager.publish(destination, body, headers);
     },
     [],
   );
