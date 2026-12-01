@@ -54,21 +54,14 @@ Tailwind CSS 4 설정은 `src/index.css`가 소유함. 공통 Vite 설정의
 `@tailwindcss/vite` 플러그인이 앱과 Storybook에 한 번씩 적용됨. 클래스 탐색은
 `source(none)`과 `@source './'`로 `src`에 한정함. 색상·글꼴·글자 크기·그림자·
 애니메이션은 `@theme`, 배경 이미지는 `@utility`로 등록함. `@apply`에는 등록된
-utility를 사용하며 일반 CSS 선택자를 참조하지 않음. 기존 `.button`·`.timebox`·
-글자 스타일 선택자는 우선순위를 유지하기 위해 계층 밖에 둠. 기본 문단 줄바꿈은
+utility를 사용하며 일반 CSS 선택자를 참조하지 않음. 기존 `.button`·글자 스타일
+선택자는 우선순위를 유지하기 위해 계층 밖에 둠. 기본 문단 줄바꿈은 `base` 계층에 두어
 `base` 계층에 두어 `truncate`·`whitespace-*` utility가 우선하도록 함.
 
 화면 조건은 `md` 768px 이상, `lg` 1280px 이상임. `xl`은 너비 1600px 이상이면서
 높이 1024px 이상, `short`는 높이 500px 이하인 사용자 정의 variant임. 기본
 breakpoint는 초기화하며 `sm` 등 다른 화면 조건을 자동으로 추가하지 않음.
-기본 팔레트는 v3 호환 재정의 없이 Tailwind CSS 4의 내장값을 사용함. 브랜드·
-진영색과 기존 UI가 소비하는 `default-*`·`semantic-*` 사용자 정의 색상은
-`src/index.css`에 남아 있음. 색상의 의미별 사용 기준은
-[공통 디자인](design.md#색상과-강조)이 소유하며, 기존 사용자 정의 색상을
-전환할 때는 사용처를 함께 확인함. 새 글자 역할은
-[역할별 타이포그래피](design.md#타이포그래피)의 `text-ui-*`를 사용하며, 기존의
-크기 전용 글자 스타일 선택자와 구분함. 사양과 소스의 동기화는
-[사용과 사양 동기화](design.md#사용과-사양-동기화)를 따름.
+기본 팔레트는 별도 재정의 없이 Tailwind CSS 4의 내장값을 사용함. 브랜드·진영색과 기존 UI가 소비하는 `default-*`·`semantic-*` 사용자 정의 색상은 `src/index.css`에 남아 있음. 색상의 의미별 사용 기준은 [공통 디자인](design.md#색상과-강조)이 소유하며, 기존 사용자 정의 색상을 전환할 때는 사용처를 함께 확인함. 새 글자 역할은 [역할별 타이포그래피](design.md#타이포그래피)의 `text-ui-*`를 사용하며, 기존의 크기 전용 글자 스타일 선택자와 구분함. 사양과 소스의 동기화는 [사용과 사양 동기화](design.md#사용과-사양-동기화)를 따름.
 
 클래스 정렬은 `.prettierrc`의 `prettier-plugin-tailwindcss`가 담당함.
 `tailwindStylesheet`는 `./src/index.css`, `tailwindFunctions`는 `['clsx']`임.
@@ -87,6 +80,8 @@ breakpoint는 초기화하며 `sm` 등 다른 화면 조건을 자동으로 추�
 `src/components/ClearableInput/ClearableInput.tsx`에 있음.
 
 ## 사용자 문구
+
+공용 버튼의 반복되는 크기·형태는 제공된 API를 우선 사용함. 같은 높이·패딩·글자 크기 덮어쓰기가 여러 호출자에 반복되면 공용 변형으로 정리하며, 화면은 너비·배치와 동작을 소유함. 아이콘 전용 버튼에는 번역된 접근 가능한 이름을 제공하고 장식 아이콘은 `aria-hidden`으로 숨김. 입력 오류 설명은 호출자의 `aria-describedby`와 병합하며 긴 설명·카운터가 주변 입력과 겹치지 않도록 공간을 확보함. 스타일 변경은 실제 생성 스타일과 주변 UI 조합에서 확인함.
 
 제품 UI, 접근성 문구, 사용자에게 보이는 오류 문구는 `useTranslation()`의 `t()`를
 거침. Story의 예시 문구와 개발 로그에는 강제하지 않음. 번역 파일과 URL 언어

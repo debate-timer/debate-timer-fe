@@ -10,11 +10,13 @@ import { DebateInfo, TimeBoxInfo } from '../../types/type';
 import { useGetDebateTableData } from '../../hooks/query/useGetDebateTableData';
 import ErrorIndicator from '../../components/ErrorIndicator/ErrorIndicator';
 import { isGuestFlow } from '../../util/sessionStorage';
+import useBeforeUnloadGuard from '../../hooks/useBeforeUnloadGuard';
 
 export type TableCompositionStep = 'NameAndType' | 'TimeBox';
 type Mode = 'edit' | 'add';
 
 export default function TableCompositionPage() {
+  useBeforeUnloadGuard();
   const { t } = useTranslation();
   // URL 등으로부터 "editMode"와 "tableId"를 추출
   const [searchParams] = useSearchParams();
@@ -109,32 +111,30 @@ export default function TableCompositionPage() {
   // If no error or on loading, print contents
   // Only pass isLoading because isError is used right above this code line
   return (
-    <DefaultLayout>
-      <Funnel
-        step={{
-          NameAndType: (
-            <TableNameAndType
-              info={formData.info}
-              isLoading={isLoading}
-              isEdit={mode === 'edit'}
-              onInfoChange={updateInfo}
-              onButtonClick={() => goToStep('TimeBox')}
-            />
-          ),
+    <Funnel
+      step={{
+        NameAndType: (
+          <TableNameAndType
+            info={formData.info}
+            isLoading={isLoading}
+            isEdit={mode === 'edit'}
+            onInfoChange={updateInfo}
+            onButtonClick={() => goToStep('TimeBox')}
+          />
+        ),
 
-          TimeBox: (
-            <TimeBoxStep
-              initData={formData}
-              isLoading={isLoading}
-              isEdit={mode === 'edit'}
-              onTimeBoxChange={updateTable}
-              onFinishButtonClick={handleButtonClick}
-              onEditTableInfoButtonClick={() => goToStep('NameAndType')}
-              isSubmitting={mode === 'edit' ? isModifyingTable : isAddingTable}
-            />
-          ),
-        }}
-      />
-    </DefaultLayout>
+        TimeBox: (
+          <TimeBoxStep
+            initData={formData}
+            isLoading={isLoading}
+            isEdit={mode === 'edit'}
+            onTimeBoxChange={updateTable}
+            onFinishButtonClick={handleButtonClick}
+            onEditTableInfoButtonClick={() => goToStep('NameAndType')}
+            isSubmitting={mode === 'edit' ? isModifyingTable : isAddingTable}
+          />
+        ),
+      }}
+    />
   );
 }

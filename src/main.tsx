@@ -1,4 +1,5 @@
 import './instrument';
+import GlobalSettingsProvider from './components/GlobalSettingsProvider/GlobalSettingsProvider';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';
@@ -15,6 +16,7 @@ import {
   removeMemberId,
 } from './util/accessToken';
 import { DEFAULT_LANG, isSupportedLang } from './util/languageRouting';
+import { shouldRetryQueryError } from './util/queryRetry';
 import i18n from './i18n';
 
 function resolveCurrentLang(lang?: string) {
@@ -63,6 +65,7 @@ function initializeApp() {
   // memberId 복원: accessToken + memberId 모두 존재 시 identity 설정
   const memberId = getMemberId();
   if (getAccessToken() && memberId) {
+    Sentry.setUser({ id: memberId });
     analyticsManager.setUserId(memberId);
     analyticsManager.setUserProperties({
       user_type: 'member',
@@ -70,6 +73,7 @@ function initializeApp() {
     });
   } else if (memberId) {
     // accessToken 없이 memberId만 있으면 비회원 처리
+    Sentry.setUser(null);
     removeMemberId();
   }
 
@@ -88,6 +92,7 @@ function initializeApp() {
     defaultOptions: {
       queries: {
         throwOnError: true,
+        retry: shouldRetryQueryError,
       },
       mutations: {
         throwOnError: true,
@@ -98,9 +103,11 @@ function initializeApp() {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
-        <GlobalPortal.Provider>
-          <RouterProvider router={router} />
-        </GlobalPortal.Provider>
+        <GlobalSettingsProvider>
+          <GlobalPortal.Provider>
+            <RouterProvider router={router} />
+          </GlobalPortal.Provider>
+        </GlobalSettingsProvider>
       </QueryClientProvider>
     </StrictMode>,
   );

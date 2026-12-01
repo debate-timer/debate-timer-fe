@@ -2,11 +2,10 @@ import { useTranslation } from 'react-i18next';
 import DefaultLayout from '../../layout/defaultLayout/DefaultLayout';
 import PropsAndConsTitle from '../../components/ProsAndConsTitle/PropsAndConsTitle';
 import { useNavigate, useParams } from 'react-router-dom';
-import HeaderTableInfo from '../../components/HeaderTableInfo/HeaderTableInfo';
-import HeaderTitle from '../../components/HeaderTitle/HeaderTitle';
+import HeaderDebateInfo from '../../layout/components/header/HeaderDebateInfo';
 import usePatchDebateTable from '../../hooks/mutations/usePatchDebateTable';
 import { useGetDebateTableData } from '../../hooks/query/useGetDebateTableData';
-import TimeBox from '../TableComposition/components/TimeBox/TimeBox';
+import TimeBox from '../../components/TimeBox/TimeBox';
 import { useTableShare } from '../../hooks/useTableShare';
 import { CoinState, StanceToString } from '../../types/type';
 import { isGuestFlow } from '../../util/sessionStorage';
@@ -18,7 +17,8 @@ import LoadingIndicator from '../../components/LoadingIndicator/LoadingIndicator
 import Coins from '../../assets/teamSelection/coins.png';
 import TeamSelectionModal from './components/TeamSelectionModal/TeamSelectionModal';
 import { useModal } from '../../hooks/useModal';
-import clsx from 'clsx';
+import Button from '../../components/Button/Button';
+import IconButton from '../../components/IconButton/IconButton';
 import { useState, useCallback } from 'react';
 import {
   buildLangPath,
@@ -109,36 +109,16 @@ export default function TableOverviewPage() {
   return (
     <>
       <DefaultLayout>
-        <DefaultLayout.Header>
-          <DefaultLayout.Header.Left>
-            {!isLoading && data && (
-              <HeaderTableInfo
-                name={
-                  data.info.name.trim() === ''
-                    ? t('테이블 이름 없음')
-                    : t(data.info.name)
-                }
-              />
-            )}
-          </DefaultLayout.Header.Left>
-          <DefaultLayout.Header.Center>
-            {!isLoading && data && (
-              <HeaderTitle
-                title={
-                  data.info.agenda.trim() === ''
-                    ? t('주제 없음')
-                    : t(data.info.agenda)
-                }
-              />
-            )}
-          </DefaultLayout.Header.Center>
-          <DefaultLayout.Header.Right />
-        </DefaultLayout.Header>
-
         <DefaultLayout.ContentContainer>
           {isLoading && <LoadingIndicator />}
           {!isLoading && (
             <section className="mx-auto flex w-full max-w-4xl flex-col justify-center">
+              <div className="mb-4">
+                <HeaderDebateInfo
+                  name={data?.info.name}
+                  agenda={data?.info.agenda}
+                />
+              </div>
               <PropsAndConsTitle
                 prosTeamName={
                   data !== undefined
@@ -154,12 +134,7 @@ export default function TableOverviewPage() {
 
               <div className="flex w-full flex-col gap-2">
                 {data?.table.map((info, index) => (
-                  <TimeBox
-                    key={index}
-                    info={info}
-                    prosTeamName={data.info.prosTeamName}
-                    consTeamName={data.info.consTeamName}
-                  />
+                  <TimeBox key={index} info={info} />
                 ))}
               </div>
             </section>
@@ -184,11 +159,12 @@ export default function TableOverviewPage() {
 
         <DefaultLayout.StickyFooterWrapper>
           <div className="mx-auto mt-2 mb-8 flex w-full max-w-4xl items-center justify-between gap-2">
-            <button
-              className={clsx('flex aspect-square rounded-full p-[20px]', {
-                'button disabled': isLoading,
-                'button enabled neutral': !isLoading,
-              })}
+            <IconButton
+              variant="neutral"
+              aria-label={t('공유하기')}
+              size="large"
+              shape="circle"
+              icon={<DTShare aria-hidden="true" />}
               disabled={isLoading}
               onClick={() => {
                 // 공유 버튼 클릭 시 table_shared 이벤트를 기록한다.
@@ -197,14 +173,13 @@ export default function TableOverviewPage() {
                 });
                 openShareModal();
               }}
-            >
-              <DTShare className="h-full" />
-            </button>
-            <button
-              className={clsx('flex aspect-square rounded-full p-[20px]', {
-                'button disabled': isLoading,
-                'button enabled neutral': !isLoading,
-              })}
+            />
+            <IconButton
+              variant="neutral"
+              aria-label={t('토론 정보 수정하기')}
+              size="large"
+              shape="circle"
+              icon={<DTEdit aria-hidden="true" />}
               disabled={isLoading}
               onClick={() => {
                 if (isGuestFlow()) {
@@ -223,31 +198,25 @@ export default function TableOverviewPage() {
                   );
                 }
               }}
-            >
-              <DTEdit className="h-full" />
-            </button>
+            />
             <div className="flex w-full space-x-2">
-              <button
-                className={clsx(
-                  'flex flex-1 flex-row gap-[12px] rounded-full p-[24px]',
-                  {
-                    'button disabled': isLoading,
-                    'button enabled brand': !isLoading,
-                  },
-                )}
+              <Button
+                aria-label={t('토론하기')}
+                size="large"
+                className="min-w-0 flex-1"
                 disabled={isLoading}
                 onClick={handleStartDebate}
               >
-                <DTDebate className="h-full" />
+                <DTDebate className="size-6 shrink-0" aria-hidden="true" />
                 {t('토론하기')}
-              </button>
+              </Button>
             </div>
           </div>
         </DefaultLayout.StickyFooterWrapper>
       </DefaultLayout>
 
-      <TableShareModal />
-      <ModalWrapper closeButtonColor="text-neutral-1000">
+      {TableShareModal()}
+      <ModalWrapper>
         <TeamSelectionModal
           onClose={closeModal}
           onStartDebate={handleStartDebate}

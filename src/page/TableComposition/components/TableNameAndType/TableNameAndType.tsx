@@ -1,4 +1,4 @@
-import clsx from 'clsx';
+import Button from '../../../../components/Button/Button';
 import { useTranslation } from 'react-i18next';
 import ClearableInput from '../../../../components/ClearableInput/ClearableInput';
 import HeaderTitle from '../../../../components/HeaderTitle/HeaderTitle';
@@ -23,6 +23,11 @@ interface TableNameAndTypeProps {
   onInfoChange: (newInfo: DebateInfo) => void;
   onButtonClick: () => void;
 }
+
+const FORM_GRID_CLASS =
+  'mx-auto grid w-full max-w-4xl grid-cols-[180px_1fr] items-start gap-x-4 gap-y-12 p-6 md:p-8';
+const FIELD_LABEL_CLASS =
+  'flex min-h-12 items-center text-ui-label md:text-ui-title';
 
 export default function TableNameAndType(props: TableNameAndTypeProps) {
   const { t } = useTranslation();
@@ -101,23 +106,16 @@ export default function TableNameAndType(props: TableNameAndTypeProps) {
 
   return (
     <DefaultLayout>
-      <DefaultLayout.Header>
-        <DefaultLayout.Header.Left />
-        <DefaultLayout.Header.Center>
+      <DefaultLayout.ContentContainer>
+        <div className="mb-4 w-full max-w-4xl">
           <HeaderTitle
             title={t('토론 정보를 {{val0}}해주세요', {
               val0: isEdit ? t('수정') : t('설정'),
             })}
           />
-        </DefaultLayout.Header.Center>
-        <DefaultLayout.Header.Right />
-      </DefaultLayout.Header>
-
-      <DefaultLayout.ContentContainer>
-        <section className="mx-auto grid w-full max-w-4xl grid-cols-[180px_1fr] gap-x-4 gap-y-12 p-6 md:p-8">
-          <label className="flex items-center text-base font-semibold md:text-2xl">
-            {t('토론 시간표 이름')}
-          </label>
+        </div>
+        <section className={FORM_GRID_CLASS}>
+          <label className={FIELD_LABEL_CLASS}>{t('토론 시간표 이름')}</label>
           <ClearableInput
             id="table-name"
             value={t(info.name)}
@@ -130,9 +128,7 @@ export default function TableNameAndType(props: TableNameAndTypeProps) {
             maxCount={TABLE_FIELD_LIMITS.name}
           />
 
-          <label className="flex items-center text-base font-semibold md:text-2xl">
-            {t('토론 주제')}
-          </label>
+          <label className={FIELD_LABEL_CLASS}>{t('토론 주제')}</label>
           <ClearableInput
             id="table-agenda"
             value={t(info.agenda)}
@@ -146,10 +142,8 @@ export default function TableNameAndType(props: TableNameAndTypeProps) {
           />
 
           <>
-            <label className="flex items-center text-base font-semibold md:text-2xl">
-              {t('팀명')}
-            </label>
-            <div className="flex items-center gap-8">
+            <label className={FIELD_LABEL_CLASS}>{t('팀명')}</label>
+            <div className="flex items-start gap-8">
               <ClearableInput
                 id="table-pros-team"
                 value={t(info.prosTeamName) || ''}
@@ -167,7 +161,7 @@ export default function TableNameAndType(props: TableNameAndTypeProps) {
                 maxCount={TABLE_FIELD_LIMITS.teamName}
               />
 
-              <span>vs.</span>
+              <span className="flex h-12 shrink-0 items-center">vs.</span>
               <ClearableInput
                 id="table-cons-team"
                 value={t(info.consTeamName) || ''}
@@ -191,7 +185,8 @@ export default function TableNameAndType(props: TableNameAndTypeProps) {
 
       <DefaultLayout.StickyFooterWrapper>
         <div className="mx-auto mb-8 w-full max-w-4xl">
-          <button
+          <Button
+            aria-label={t('다음')}
             disabled={isNextBlocked}
             onClick={() => {
               // 제출 시점에 현재값(디바운스 미반영분 포함)으로 전체 필드를 재검증한다.
@@ -215,13 +210,11 @@ export default function TableNameAndType(props: TableNameAndTypeProps) {
               onInfoChange(updatedInfo);
               onButtonClick();
             }}
-            className={clsx('w-full rounded-full', {
-              'button enabled brand': !isNextBlocked,
-              'button disabled': isNextBlocked,
-            })}
+            size="large"
+            className="w-full"
           >
             {t('다음')}
-          </button>
+          </Button>
         </div>
       </DefaultLayout.StickyFooterWrapper>
     </DefaultLayout>

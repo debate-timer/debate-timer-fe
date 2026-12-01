@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import GlobalSettingsProvider from '../../components/GlobalSettingsProvider/GlobalSettingsProvider';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import {
-  act,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -14,28 +15,107 @@ import { GlobalPortal } from '../../util/GlobalPortal';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../mocks/server';
 import { ApiUrl } from '../../apis/endpoints';
-import { MEMBER_FEATURE_FLAGS_QUERY_KEY } from '../../hooks/query/useGetMemberFeatureFlags';
 
-function renderTimerPage() {
+function renderTimerPage(id = '5') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   // 타이머 화면은 useBlocker를 쓰므로 data router로 감싼다.
   const router = createMemoryRouter(
-    [{ path: '/timer/:id', element: <TimerPage /> }],
-    { initialEntries: ['/timer/5'] },
+    [{ path: '/table/customize/:id', element: <TimerPage /> }],
+    { initialEntries: [`/table/customize/${id}`] },
   );
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <GlobalPortal.Provider>
-        <RouterProvider router={router} />
-      </GlobalPortal.Provider>
+      <GlobalSettingsProvider>
+        <GlobalPortal.Provider>
+          <RouterProvider router={router} />
+        </GlobalPortal.Provider>
+      </GlobalSettingsProvider>
     </QueryClientProvider>,
   );
   return { ...view, queryClient };
 }
 
+describe('사회자 화면의 자동 꺼짐 방지', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'wakeLock');
+  });
+
+  it.each(['5', 'guest'])(
+    '타이머를 시작하기 전에도 화면을 켜 두고 이탈 시 해제한다 (%s)',
+    async (id) => {
+      const release = vi.fn().mockResolvedValue(undefined);
+      const request = vi.fn().mockResolvedValue({ released: false, release });
+      Object.defineProperty(navigator, 'wakeLock', {
+        configurable: true,
+        value: { request },
+      });
+
+      const { unmount } = renderTimerPage(id);
+
+      expect(request).toHaveBeenCalledExactlyOnceWith('screen');
+      await Promise.resolve();
+      unmount();
+      expect(release).toHaveBeenCalledOnce();
+    },
+  );
+});
+
 describe('TimerPage - 헤더 음소거 아이콘', () => {
+  it('슬라이더로 0이 된 뒤 마지막 양수 볼륨을 복원하고 다시 음소거한다', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('timer-volume', '0.8');
+    renderTimerPage();
+    await user.click(screen.getByRole('button', { name: '볼륨 조절' }));
+    expect(screen.getByRole('heading', { name: '음량' })).toBeInTheDocument();
+    const slider = screen.getByRole('slider', { name: '음량' });
+    fireEvent.change(slider, { target: { value: '7' } });
+    fireEvent.change(slider, { target: { value: '0' } });
+    await user.click(screen.getByRole('button', { name: '음소거 해제' }));
+    expect(slider).toHaveValue('7');
+    await user.click(screen.getByRole('button', { name: '음소거' }));
+    expect(slider).toHaveValue('0');
+  });
+
+  it('처음부터 음소거이면 기본 볼륨 5로 복원한다', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('timer-volume', '0');
+    renderTimerPage();
+    await user.click(screen.getByRole('button', { name: '볼륨 조절' }));
+    await user.click(screen.getByRole('button', { name: '음소거 해제' }));
+    expect(screen.getByRole('slider', { name: '음량' })).toHaveValue('5');
+  });
+
+  it.each([
+    [0, 'mute'],
+    [1, 'low'],
+    [3, 'low'],
+    [4, 'medium'],
+    [6, 'medium'],
+    [7, 'high'],
+    [10, 'high'],
+  ])('볼륨 %s에 맞는 %s 아이콘을 표시한다', async (level, icon) => {
+    const user = userEvent.setup();
+    renderTimerPage();
+    await user.click(screen.getByRole('button', { name: '볼륨 조절' }));
+    fireEvent.change(screen.getByRole('slider', { name: '음량' }), {
+      target: { value: String(level) },
+    });
+    expect(
+      screen.getByTestId(`volume-control-icon-${icon}`),
+    ).toBeInTheDocument();
+  });
+  it('속기록을 켜지 않아도 문서 이탈을 경고하고 언마운트 시 해제한다', () => {
+    const { unmount } = renderTimerPage();
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    unmount();
+    const afterLeave = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(afterLeave);
+    expect(afterLeave.defaultPrevented).toBe(false);
+  });
   beforeEach(() => {
     localStorage.clear();
     // 첫 방문 모달이 테스트를 방해하지 않도록 방문 기록 설정
@@ -108,43 +188,151 @@ describe('TimerPage - 헤더 음소거 아이콘', () => {
   });
 });
 
-describe('TimerPage - 토론 기록 피쳐 플래그', () => {
-  const findTranscribeEntry = () =>
-    screen.queryByRole('button', { name: '토론 녹화하기' }) ??
-    screen.queryByText('이 브라우저에서는 토론 기록을 사용할 수 없어요');
-
-  const respondFlags = (featureFlags: string[]) =>
-    server.use(
-      http.get(`${ApiUrl.member}/feature-flags`, () =>
-        HttpResponse.json({ featureFlags }),
-      ),
-    );
-
+describe('기본 타이머의 토론 메뉴 연결', () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     localStorage.setItem('isVisited', 'true');
     localStorage.setItem('accessToken', 'test-access-token');
+    localStorage.setItem('memberId', '1');
   });
-
-  it('플래그가 있는 회원에게 토론 기록 컨트롤을 보여준다', async () => {
-    respondFlags(['TRANSCRIPT']);
-
+  it('자동 녹음 동의 없이 메뉴와 세 기능 상태를 표시한다', async () => {
+    const user = userEvent.setup();
     renderTimerPage();
-
-    await waitFor(() => expect(findTranscribeEntry()).toBeInTheDocument());
-  });
-
-  it('플래그가 없어지면 토론 기록 컨트롤을 보여주지 않는다', async () => {
-    respondFlags(['TRANSCRIPT']);
-    const { queryClient } = renderTimerPage();
-    // 타이머 화면이 표시되고 플래그가 반영된 것을 컨트롤로 먼저 확인한다.
-    await waitFor(() => expect(findTranscribeEntry()).toBeInTheDocument());
-
-    respondFlags([]);
-    await act(() =>
-      queryClient.refetchQueries({ queryKey: MEMBER_FEATURE_FLAGS_QUERY_KEY }),
+    await screen.findByRole('button', { name: '토론 메뉴' });
+    expect(
+      screen.getByRole('list', { name: '토론 기능 상태' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('토론 음성 기록에 동의하시나요?'),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '토론 메뉴' }));
+    expect(
+      screen.getByRole('dialog', { name: '토론 메뉴' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '답변 시간' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
+    await user.click(screen.getByRole('button', { name: '답변 시간' }));
+    expect(screen.getByRole('button', { name: '답변 시간' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: '토론 메뉴' })).toHaveFocus();
+  });
+  it('속기록 피쳐 플래그가 없는 회원에게 메뉴 항목을 숨긴다', async () => {
+    server.use(
+      http.get(`${ApiUrl.member}/feature-flags`, () =>
+        HttpResponse.json({ featureFlags: [] }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderTimerPage();
+    await user.click(await screen.findByRole('button', { name: '토론 메뉴' }));
+    expect(
+      screen.queryByRole('listitem', { name: /속기록/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '속기록' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: '속기록' }),
+    ).not.toBeInTheDocument();
+  });
+});
 
-    await waitFor(() => expect(findTranscribeEntry()).not.toBeInTheDocument());
+describe('타이머 종료·로그아웃 화면 연결', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('isVisited', 'true');
+  });
+  it('게스트 종료 안내를 취소해도 주 타이머는 정지를 유지한다', async () => {
+    sessionStorage.setItem(
+      'DebateTableData',
+      JSON.stringify({
+        id: -1,
+        info: {
+          name: '게스트',
+          agenda: '주제',
+          prosTeamName: '찬성',
+          consTeamName: '반대',
+        },
+        table: [
+          {
+            boxType: 'NORMAL',
+            stance: 'PROS',
+            speechType: '입론',
+            speaker: null,
+            bell: null,
+            time: 60,
+            timePerTeam: null,
+            timePerSpeaking: null,
+          },
+        ],
+      }),
+    );
+    const user = userEvent.setup();
+    renderTimerPage('guest');
+    await user.click(await screen.findByRole('button', { name: '재생' }));
+    expect(
+      screen.getByRole('button', { name: '일시정지' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '토론 종료' }));
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '재생' })).toBeInTheDocument();
+  });
+  it('로그아웃 취소는 실행을 유지하고 실패 확인 후에는 인증과 중단 상태를 유지한다', async () => {
+    localStorage.setItem('accessToken', 'member');
+    localStorage.setItem('memberId', '1');
+    let logoutRequests = 0;
+    server.use(
+      http.post(`${ApiUrl.member}/logout`, () => {
+        logoutRequests += 1;
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderTimerPage();
+    await screen.findAllByRole('button', { name: '재생' });
+    fireEvent.keyDown(window, { code: 'Space' });
+    await screen.findByRole('button', { name: '일시정지' });
+    await user.click(screen.getByRole('button', { name: '설정' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: '로그아웃',
+      }),
+    );
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: '취소',
+      }),
+    );
+    expect(
+      screen.getByRole('button', { name: '일시정지' }),
+    ).toBeInTheDocument();
+    expect(logoutRequests).toBe(0);
+    await user.click(screen.getByRole('button', { name: '설정' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: '로그아웃',
+      }),
+    );
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: '로그아웃',
+      }),
+    );
+    await screen.findByRole('alert');
+    expect(logoutRequests).toBe(1);
+    expect(localStorage.getItem('accessToken')).toBe('member');
+    expect(
+      screen.queryByRole('button', { name: '일시정지' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '토론 메뉴' })).toBeDisabled();
   });
 });

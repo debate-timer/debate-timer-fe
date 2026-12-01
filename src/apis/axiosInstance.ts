@@ -1,7 +1,9 @@
-import axios from 'axios';
+import axios, { InternalAxiosRequestConfig, CanceledError } from 'axios';
 import * as Sentry from '@sentry/react';
 import {
   getAccessToken,
+  getAuthRevision,
+  getMemberId,
   removeAccessToken,
   removeMemberId,
   setAccessToken,
@@ -17,21 +19,95 @@ import {
   buildSentryApiErrorMetadata,
   createSentryApiError,
   markSentryCaptured,
+  normalizeEndpoint,
   sanitizeSentryContext,
   sanitizeSentrySearch,
   sanitizeSentryUrl,
   shouldSkipApiError,
 } from '../util/sentry';
 
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** 서버에 전송하지 않는 요청 시작 계정 식별자임. */
+    expectedMemberId?: string;
+    expectedAuthRevision?: number;
+    skipAccessToken?: boolean;
+    _retry?: boolean;
+    _timeoutRetry?: boolean;
+  }
+}
+
+const DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
+const TIMEOUT_ERROR_CODES = new Set(['ECONNABORTED', 'ETIMEDOUT']);
+const AUTH_ENDPOINTS_WITHOUT_REISSUE = new Set([
+  '/api/member',
+  '/api/member/reissue',
+  '/api/member/logout',
+]);
+
+interface InFlightReissue {
+  revision: number;
+  promise: Promise<string>;
+}
+
+let inFlightReissue: InFlightReissue | null = null;
+
+function isOnline(): boolean {
+  return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
+
+function shouldRetryTimeoutGetRequest(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) {
+    return false;
+  }
+
+  const config = error.config;
+
+  if (
+    !config ||
+    config._timeoutRetry ||
+    config.expectedMemberId !== undefined
+  ) {
+    return false;
+  }
+
+  if (config.method?.toLowerCase() !== 'get') {
+    return false;
+  }
+
+  if (error.response !== undefined) {
+    return false;
+  }
+
+  if (!error.code || !TIMEOUT_ERROR_CODES.has(error.code)) {
+    return false;
+  }
+
+  return isOnline();
+}
+
+function assertRequestAccount(config?: InternalAxiosRequestConfig): void {
+  const { expectedMemberId, expectedAuthRevision } = config ?? {};
+  const memberChanged =
+    expectedMemberId !== undefined &&
+    (getMemberId() !== expectedMemberId || !getAccessToken());
+  const revisionChanged =
+    expectedAuthRevision !== undefined &&
+    expectedAuthRevision !== getAuthRevision();
+
+  if (memberChanged || revisionChanged) {
+    throw new CanceledError('MEMBER_SETTINGS_ACCOUNT_CHANGED', config);
+  }
+}
+
 // Get current mode (DEV, PROD or TEST)
 const currentMode = import.meta.env.MODE;
-const requestTimeoutMs = 5000;
 
 // Axios instance
 export const axiosInstance = axios.create({
   baseURL:
     currentMode === 'test' ? undefined : import.meta.env.VITE_API_BASE_URL,
-  timeout: requestTimeoutMs,
+  timeout: DEFAULT_REQUEST_TIMEOUT_MS,
   timeoutErrorMessage:
     '시간 초과로 인해 요청을 처리하지 못했어요... 잠시 후 다시 시도해 주세요.',
   headers: {
@@ -42,7 +118,8 @@ export const axiosInstance = axios.create({
 
 // Request interceptor
 axiosInstance.interceptors.request.use((config) => {
-  const accessToken = getAccessToken();
+  assertRequestAccount(config);
+  const accessToken = config.skipAccessToken ? null : getAccessToken();
 
   // Access token을 헤더에 붙여 전송
   if (accessToken && config.headers) {
@@ -77,7 +154,7 @@ function captureClientApiError(error: unknown) {
       url: sanitizeSentryUrl(error.config?.url),
       method: error.config?.method,
       params: sanitizeSentryContext(error.config?.params),
-      timeout: error.config?.timeout ?? requestTimeoutMs,
+      timeout: error.config?.timeout ?? DEFAULT_REQUEST_TIMEOUT_MS,
       errorCode: error.code,
     });
     scope.setContext('response', {
@@ -97,39 +174,69 @@ function captureClientApiError(error: unknown) {
   markSentryCaptured(error);
 }
 
-// Response interceptor
-axiosInstance.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config;
-    if (
-      error.response &&
-      error.response.status === 401 &&
-      !originalRequest._retry
-    ) {
-      originalRequest._retry = true;
-      try {
-        // Refresh Token은 API 도메인 쿠키에 있으므로
-        // 교차 출처 요청에도 쿠키가 실리도록 withCredentials를 명시
-        const refreshResponse = await axios.post(
-          `${import.meta.env.VITE_API_BASE_URL}/api/member/reissue`,
-          null,
-          { withCredentials: true },
-        );
+function shouldAttemptTokenReissue(error: unknown): boolean {
+  if (!axios.isAxiosError(error) || error.response?.status !== 401) {
+    return false;
+  }
 
-        // 새 Access Token은 응답 헤더(Authorization)에 담겨 있다고 가정
-        const headerAuth = refreshResponse.headers['authorization'] || '';
+  const originalRequest = error.config;
+  if (!originalRequest || originalRequest._retry) {
+    return false;
+  }
 
-        // Authorization: Bearer <새토큰> 형태라면 "Bearer " 부분 제거
-        const newAccessToken = headerAuth.replace(/^Bearer\s+/i, '').trim();
+  if (!originalRequest.headers?.Authorization || !getAccessToken()) {
+    return false;
+  }
 
-        // 로컬 스토리지에 저장
+  return !AUTH_ENDPOINTS_WITHOUT_REISSUE.has(
+    normalizeEndpoint(originalRequest.url),
+  );
+}
+
+function clearAuthSessionAndRedirect(): void {
+  const currentLang = i18n.resolvedLanguage ?? i18n.language;
+  const lang = isSupportedLang(currentLang) ? currentLang : DEFAULT_LANG;
+  Sentry.setUser(null);
+  removeAccessToken();
+  removeMemberId();
+  window.location.href = buildLangPath('/', lang);
+  analyticsManager.reset();
+}
+
+function requestTokenReissue(): Promise<string> {
+  const startedRevision = getAuthRevision();
+  if (inFlightReissue && inFlightReissue.revision === startedRevision) {
+    return inFlightReissue.promise;
+  }
+
+  let currentReissue: InFlightReissue | null = null;
+  const promise = (async () => {
+    try {
+      // Refresh Token은 API 도메인 쿠키에 있으므로
+      // 교차 출처 요청에도 쿠키가 실리도록 withCredentials를 명시
+      const refreshResponse = await axios.post(
+        `${import.meta.env.VITE_API_BASE_URL}/api/member/reissue`,
+        null,
+        { withCredentials: true, timeout: DEFAULT_REQUEST_TIMEOUT_MS },
+      );
+
+      // 새 Access Token은 응답 헤더(Authorization)에 담겨 있다고 가정
+      const headerAuth = refreshResponse.headers['authorization'] || '';
+
+      // Authorization: Bearer <새토큰> 형태라면 "Bearer " 부분 제거
+      const newAccessToken = headerAuth.replace(/^Bearer\s+/i, '').trim();
+      if (!newAccessToken) {
+        throw new Error('EMPTY_ACCESS_TOKEN');
+      }
+
+      // 재발급 대기 중 전환한 계정의 인증 상태를 덮어쓰지 않음.
+      if (getAuthRevision() === startedRevision) {
         setAccessToken(newAccessToken);
+      }
 
-        // 원본 요청 헤더도 새 토큰으로 교체 후 재요청
-        originalRequest.headers.Authorization = `${newAccessToken}`;
-        return axiosInstance(originalRequest);
-      } catch (refreshError) {
+      return newAccessToken;
+    } catch (refreshError) {
+      if (getAuthRevision() === startedRevision) {
         if (
           axios.isAxiosError(refreshError) &&
           refreshError.response?.status !== 401 &&
@@ -139,16 +246,56 @@ axiosInstance.interceptors.response.use(
         }
 
         console.error('Refresh Token is invalid or expired', refreshError);
-        // 재발급도 실패하면 -> 로그인 페이지 이동
-        const currentLang = i18n.resolvedLanguage ?? i18n.language;
-        const lang = isSupportedLang(currentLang) ? currentLang : DEFAULT_LANG;
-        Sentry.setUser(null);
-        window.location.href = buildLangPath('/home', lang);
-        removeAccessToken();
-        removeMemberId();
-        analyticsManager.reset();
+        clearAuthSessionAndRedirect();
+      }
+      throw refreshError;
+    } finally {
+      if (currentReissue && inFlightReissue === currentReissue) {
+        inFlightReissue = null;
+      }
+    }
+  })();
+
+  currentReissue = {
+    revision: startedRevision,
+    promise,
+  };
+  inFlightReissue = currentReissue;
+  return promise;
+}
+
+// Response interceptor
+axiosInstance.interceptors.response.use(
+  (response) => {
+    assertRequestAccount(response.config);
+    return response;
+  },
+  async (error) => {
+    const originalRequest = error.config;
+    assertRequestAccount(originalRequest);
+    if (axios.isCancel(error)) {
+      return Promise.reject(error);
+    }
+    if (shouldAttemptTokenReissue(error)) {
+      originalRequest._retry = true;
+      try {
+        const newAccessToken = await requestTokenReissue();
+
+        // 재발급 대기 중 전환한 계정의 인증 상태와 서버 데이터를 보호함.
+        assertRequestAccount(originalRequest);
+
+        // 원본 요청 헤더도 새 토큰으로 교체 후 재요청
+        originalRequest.headers.Authorization = `${newAccessToken}`;
+        return axiosInstance(originalRequest);
+      } catch (refreshError) {
+        assertRequestAccount(originalRequest);
         return Promise.reject(refreshError);
       }
+    }
+
+    if (shouldRetryTimeoutGetRequest(error)) {
+      originalRequest._timeoutRetry = true;
+      return axiosInstance(originalRequest);
     }
 
     captureClientApiError(error);

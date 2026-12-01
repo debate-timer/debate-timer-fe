@@ -1,16 +1,18 @@
 import { createBrowserRouter } from 'react-router-dom';
+import RecordsPage from '../page/RecordsPage/RecordsPage';
+import CompatibilityRoute from './CompatibilityRoute';
+import { getHeaderRole } from '../util/headerNavigation';
 import TableListPage from '../page/TableListPage/TableListPage';
 import TableOverviewPage from '../page/TableOverviewPage/TableOverviewPage';
 import TableCompositionPage from '../page/TableComposition/TableCompositionPage';
-import ErrorBoundaryWrapper from '../components/ErrorBoundary/ErrorBoundaryWrapper';
 import ProtectedRoute from './ProtectedRoute';
 import FeatureFlagRoute from './FeatureFlagRoute';
 import OAuth from '../page/OAuthPage/OAuth';
 import NotFoundPage from '../components/ErrorBoundary/NotFoundPage';
-import BackActionHandler from '../components/BackActionHandler';
 import TimerPage from '../page/TimerPage/TimerPage';
 import FeedbackTimerPage from '../page/TimerPage/FeedbackTimerPage';
 import LandingPage from '../page/LandingPage/LandingPage';
+import TemplateListPage from '../page/TemplateListPage/TemplateListPage';
 import TableSharingPage from '../page/TableSharingPage/TableSharingPage';
 import DebateEndPage from '../page/DebateEndPage/DebateEndPage';
 import DebateVotePage from '../page/DebateVotePage/DebateVotePage';
@@ -18,19 +20,35 @@ import VoteParticipationPage from '../page/VoteParticipationPage/VoteParticipati
 import VoteCompletePage from '../page/VoteCompletePage/VoteCompletePage';
 import DebateVoteResultPage from '../page/DebateVoteResultPage/DebateVoteResultPage';
 import LanguageWrapper from './LanguageWrapper';
+import RootLayout from './RootLayout';
 import AudienceSharePage from '../page/AudienceSharePage/AudienceSharePage';
 import AudienceFinishedPage from '../page/AudienceFinishedPage/AudienceFinishedPage';
 import DebateTranscriptPage from '../page/DebateTranscriptPage/DebateTranscriptPage';
 import SharedTranscriptPage from '../page/SharedTranscriptPage/SharedTranscriptPage';
 
-const appRoutes = [
+const APP_ROUTES = [
   {
     path: 'home',
     element: <LandingPage />,
     requiresAuth: false,
   },
+  { path: '', element: <LandingPage />, requiresAuth: false },
   {
-    path: '',
+    path: 'records',
+    element: (
+      <FeatureFlagRoute flag="TRANSCRIPT">
+        <RecordsPage />
+      </FeatureFlagRoute>
+    ),
+    requiresAuth: true,
+  },
+  {
+    path: 'templates',
+    element: <TemplateListPage />,
+    requiresAuth: false,
+  },
+  {
+    path: 'dashboard',
     element: <TableListPage />,
     requiresAuth: true,
   },
@@ -42,12 +60,14 @@ const appRoutes = [
   {
     path: 'overview/:type/:id',
     element: <TableOverviewPage />,
-    requiresAuth: false,
+    requiresAuth: true,
+    allowGuestId: true,
   },
   {
     path: 'table/customize/:id',
     element: <TimerPage />,
-    requiresAuth: false,
+    requiresAuth: true,
+    allowGuestId: true,
   },
   {
     path: 'table/customize/:id/end',
@@ -122,24 +142,28 @@ const appRoutes = [
 ];
 
 // 인증 보호 로직을 적용한 라우트
-const protectedAppRoutes = appRoutes.map((route) => ({
+export const protectedAppRoutes = APP_ROUTES.map((route) => ({
   ...route,
-  element: route.requiresAuth ? (
-    <ProtectedRoute>{route.element}</ProtectedRoute>
-  ) : (
-    route.element
+  handle: { headerRole: getHeaderRole(`/${route.path}`) },
+  element: (
+    <CompatibilityRoute>
+      {route.requiresAuth ? (
+        <ProtectedRoute
+          allowGuestId={'allowGuestId' in route && route.allowGuestId}
+        >
+          {route.element}
+        </ProtectedRoute>
+      ) : (
+        route.element
+      )}
+    </CompatibilityRoute>
   ),
 }));
 
 const router = createBrowserRouter(
   [
     {
-      element: (
-        <>
-          <ErrorBoundaryWrapper />
-          <BackActionHandler />
-        </>
-      ),
+      element: <RootLayout />,
       children: [
         {
           path: '/',

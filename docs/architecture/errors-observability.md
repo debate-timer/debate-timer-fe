@@ -30,6 +30,8 @@
 
 ## 수집과 개인정보 제거
 
+Axios 취소 오류는 응답 interceptor에서 관측 대상으로 수집하지 않고 `request<T>`도 `APIError`로 바꾸지 않은 채 전달함. 계정 결속 요청의 회원 변경·로그아웃 취소도 여기에 포함함. 이전 계정 요청의 취소가 새 계정 인증 정리나 서버 실패로 오인되지 않게 하며 계정 결속 조건은 [데이터 접근](data-access.md)이 소유함.
+
 `src/apis/axiosInstance.ts`의 interceptor가 HTTP 오류의 경로, method, 상태,
 기능을 바탕으로 Sentry level·tag·fingerprint를 설정함. `src/util/sentry.ts`가
 URL query, 요청·응답 context를 정리하고 `src/instrument.ts`가 Replay의
@@ -43,10 +45,13 @@ query를 가린 뒤 전송함.
 오류는 별도 `render-error`로 분류함.
 
 `src/util/sentry.ts`는 동적 숫자 ID·UUID를 정규화한 endpoint와 언어 접두어를
-제거한 화면 경로로 기능을 분류함. 400·404·409·422는 warning, 핵심 화면의 5xx는
-fatal, 그 밖의 API 오류는 error 수준을 사용함. `shouldSkipApiError()`는 401, 400
-미만 응답, 오프라인 오류를 제외함. 수집 정책을 바꿀 때 이 분류·제외와
-interceptor·Boundary의 중복 방지를 함께 확인함.
+제거한 화면 경로로 기능을 분류함. 응답이 없는 비-타임아웃 네트워크 오류
+(`network-error`, 예: `ERR_NETWORK`)와 400·403·404·409·422는 warning, 재시도까지
+실패한 타임아웃(`timeout`, `ECONNABORTED`·`ETIMEDOUT`)과 일반 5xx는 error, 핵심
+화면의 5xx는 fatal 수준을 사용함. `shouldSkipApiError()`는 401, 400 미만 응답,
+오프라인 오류를 제외함. `src/main.tsx` 초기화 시 `accessToken`·`memberId`가 모두
+있으면 `Sentry.setUser`를 복원함. 수집 정책을 바꿀 때 이 분류·제외와 interceptor·Boundary의
+중복 방지를 함께 확인함.
 
 ## 실패 가능한 브라우저 경계
 

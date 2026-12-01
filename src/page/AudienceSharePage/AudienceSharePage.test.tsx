@@ -1,3 +1,4 @@
+import GlobalSettingsProvider from '../../components/GlobalSettingsProvider/GlobalSettingsProvider';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -11,6 +12,7 @@ import AudienceSharePage from './AudienceSharePage';
 import { useAudienceShareState } from './hooks/useAudienceShareState';
 import { AudienceShareError } from './error';
 import { GetDebateTableDataForShareResponseType } from '../../apis/responses/live';
+import { GlobalPortal } from '../../util/GlobalPortal';
 
 // 모의 (Mock)
 vi.mock('./hooks/useAudienceShareState');
@@ -115,17 +117,21 @@ describe('AudienceSharePage', () => {
 
     const createPage = () => (
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[initialRoute]}>
-          <TestErrorBoundary onError={onError}>
-            <Routes>
-              <Route path="/live/:id" element={<AudienceSharePage />} />
-              <Route
-                path="/live/:id/end"
-                element={<div>종료 안내 페이지</div>}
-              />
-            </Routes>
-          </TestErrorBoundary>
-        </MemoryRouter>
+        <GlobalSettingsProvider>
+          <GlobalPortal.Provider>
+            <MemoryRouter initialEntries={[initialRoute]}>
+              <TestErrorBoundary onError={onError}>
+                <Routes>
+                  <Route path="/live/:id" element={<AudienceSharePage />} />
+                  <Route
+                    path="/live/:id/end"
+                    element={<div>종료 안내 페이지</div>}
+                  />
+                </Routes>
+              </TestErrorBoundary>
+            </MemoryRouter>
+          </GlobalPortal.Provider>
+        </GlobalSettingsProvider>
       </QueryClientProvider>
     );
     const result = render(createPage());
@@ -146,6 +152,11 @@ describe('AudienceSharePage', () => {
     mockUseAudienceShareState.mockReturnValue({
       chairmanPresence: 'present',
       connectionStatus: 'connected',
+      latestMessage: null,
+      latestMessageReceivedAt: null,
+      isSocketConnected: true,
+      recordingJoin: null,
+      closedRecordingSessionKeys: new Set<string>(),
       status: 'connecting',
       error: null,
     });
@@ -153,6 +164,49 @@ describe('AudienceSharePage', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  describe('청중 화면의 자동 꺼짐 방지', () => {
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'wakeLock');
+    });
+
+    it('토론 시작을 기다리는 동안 화면을 켜 두고 종료 안내로 이동하면 해제한다', async () => {
+      const release = vi.fn().mockResolvedValue(undefined);
+      const request = vi.fn().mockResolvedValue({ released: false, release });
+      Object.defineProperty(navigator, 'wakeLock', {
+        configurable: true,
+        value: { request },
+      });
+      const waitingState = {
+        chairmanPresence: 'present',
+        connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
+        status: 'waiting',
+        error: null,
+      } as const;
+      mockUseAudienceShareState.mockReturnValue(waitingState);
+      const { rerenderPage } = renderPage('/live/123');
+
+      expect(
+        await screen.findByText('토론 시작을 대기 중입니다.'),
+      ).toBeInTheDocument();
+      expect(request).toHaveBeenCalledExactlyOnceWith('screen');
+      expect(release).not.toHaveBeenCalled();
+
+      mockUseAudienceShareState.mockReturnValue({
+        ...waitingState,
+        status: 'finished',
+      });
+      rerenderPage();
+
+      expect(await screen.findByText('종료 안내 페이지')).toBeInTheDocument();
+      expect(release).toHaveBeenCalledOnce();
+    });
   });
 
   describe('ID Validation', () => {
@@ -193,10 +247,11 @@ describe('AudienceSharePage', () => {
       expect(mockUseAudienceShareState).toHaveBeenCalledWith(123, {
         enabled: false,
         table: undefined,
+        handleAbort: true,
       });
-      expect(screen.getByRole('status', { name: 'Loading' })).toHaveClass(
-        'text-gray-500',
-      );
+      expect(
+        screen.getByRole('status', { name: '데이터를 불러오고 있습니다...' }),
+      ).toHaveClass('text-gray-500');
       expect(screen.queryByText('공유 토론 테이블')).not.toBeInTheDocument();
     });
 
@@ -204,6 +259,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'connecting',
         error: null,
       });
@@ -213,12 +273,13 @@ describe('AudienceSharePage', () => {
         expect(mockUseAudienceShareState).toHaveBeenCalledWith(123, {
           enabled: true,
           table: mockDebateTableData.table,
+          handleAbort: true,
         });
       });
       expect(
-        screen.getByRole('status', { name: 'Loading' }),
+        screen.getByRole('status', { name: '데이터를 불러오고 있습니다...' }),
       ).toBeInTheDocument();
-      expect(screen.queryByText('공유 토론 테이블')).not.toBeInTheDocument();
+      expect(screen.getByText('공유 토론 테이블')).toBeInTheDocument();
       expect(screen.queryByText('남은 시간')).not.toBeInTheDocument();
       expect(screen.queryByText('찬성')).not.toBeInTheDocument();
     });
@@ -227,6 +288,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'waiting',
         error: null,
       });
@@ -236,14 +302,12 @@ describe('AudienceSharePage', () => {
         await screen.findByText('토론 시작을 대기 중입니다.'),
       ).toBeInTheDocument();
       expect(screen.getByText('공유 토론 테이블')).toBeInTheDocument();
-      expect(
-        screen.getByRole('heading', { name: '공유 토론 주제' }),
-      ).toBeInTheDocument();
+      expect(screen.getByText('공유 토론 주제')).toBeInTheDocument();
       expect(
         screen.getByRole('button', { name: '언어 선택' }),
       ).toBeInTheDocument();
       expect(
-        screen.getByRole('button', { name: '홈으로 이동' }),
+        screen.getByRole('link', { name: '서비스 소개' }),
       ).toBeInTheDocument();
       expect(
         screen.getByRole('button', { name: '로그인' }),
@@ -253,10 +317,108 @@ describe('AudienceSharePage', () => {
       ).not.toBeInTheDocument();
     });
 
+    describe('다기기 녹음 참여', () => {
+      const mockWaiting = () =>
+        mockUseAudienceShareState.mockReturnValue({
+          chairmanPresence: 'present',
+          connectionStatus: 'connected',
+          latestMessage: null,
+          latestMessageReceivedAt: null,
+          isSocketConnected: true,
+          recordingJoin: null,
+          closedRecordingSessionKeys: new Set<string>(),
+          status: 'waiting',
+          error: null,
+        });
+
+      beforeEach(() => {
+        vi.stubGlobal(
+          'MediaRecorder',
+          Object.assign(class {}, { isTypeSupported: () => true }),
+        );
+        vi.stubGlobal('navigator', {
+          ...navigator,
+          mediaDevices: { getUserMedia: vi.fn() },
+        });
+      });
+
+      afterEach(() => {
+        vi.unstubAllGlobals();
+      });
+
+      it('공유 링크에 녹음 참여 정보가 있으면 녹음 동의 안내창을 바로 띄운다', async () => {
+        mockWaiting();
+        renderPage('/live/123#rec=session-1&code=join');
+
+        expect(
+          await screen.findByRole('dialog', {
+            name: '토론 녹음에 참여할까요?',
+          }),
+        ).toBeInTheDocument();
+      });
+
+      it('사회자가 끝낸 녹음 세션의 공유 링크로는 녹음 참여를 표시하지 않는다', async () => {
+        mockUseAudienceShareState.mockReturnValue({
+          chairmanPresence: 'present',
+          connectionStatus: 'connected',
+          latestMessage: null,
+          latestMessageReceivedAt: null,
+          isSocketConnected: true,
+          recordingJoin: null,
+          closedRecordingSessionKeys: new Set(['session-1']),
+          status: 'waiting',
+          error: null,
+        });
+        renderPage('/live/123#rec=session-1&code=join');
+
+        await screen.findByText('토론 시작을 대기 중입니다.');
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('button', { name: '녹음 참여' }),
+        ).not.toBeInTheDocument();
+      });
+
+      it('공유 링크에 참가 정보가 없어도 사회자가 보낸 참가 정보를 받으면 녹음 동의 안내창을 띄운다', async () => {
+        mockUseAudienceShareState.mockReturnValue({
+          chairmanPresence: 'present',
+          connectionStatus: 'connected',
+          latestMessage: null,
+          latestMessageReceivedAt: null,
+          isSocketConnected: true,
+          recordingJoin: { sessionKey: 'session-1', joinCode: 'join' },
+          closedRecordingSessionKeys: new Set<string>(),
+          status: 'waiting',
+          error: null,
+        });
+        renderPage('/live/123');
+
+        expect(
+          await screen.findByRole('dialog', {
+            name: '토론 녹음에 참여할까요?',
+          }),
+        ).toBeInTheDocument();
+      });
+
+      it('녹음 참여 정보가 없는 공유 링크에서는 녹음 참여를 표시하지 않는다', async () => {
+        mockWaiting();
+        renderPage('/live/123');
+
+        await screen.findByText('토론 시작을 대기 중입니다.');
+        expect(
+          screen.queryByRole('button', { name: '녹음 참여' }),
+        ).not.toBeInTheDocument();
+      });
+    });
+
     it('waiting 상태에서는 대기 중임을 알리는 아이콘을 함께 표시한다', async () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'waiting',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'waiting',
         error: null,
       });
@@ -274,6 +436,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'absent',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'waiting',
         error: null,
       });
@@ -306,40 +473,51 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'waiting',
         error: null,
       });
 
       renderPage('/live/123');
 
-      expect(await screen.findByText('테이블 이름 없음')).toBeInTheDocument();
-      expect(
-        screen.getByRole('heading', { name: '주제 없음' }),
-      ).toBeInTheDocument();
+      expect(await screen.findByText('시간표 이름 없음')).toBeInTheDocument();
+      expect(screen.getByText('주제 없음')).toBeInTheDocument();
     });
 
-    it('모바일에서는 헤더 대신 본문 상단에 주제를 표시한다', async () => {
+    it('모바일도 헤더 안에서 주제를 한 번 표시하고 펼칠 수 있다', async () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'waiting',
         error: null,
       });
       renderPage('/live/123');
 
-      const mobileAgenda = await screen.findByTestId('mobile-agenda');
-
-      expect(mobileAgenda).toHaveTextContent('공유 토론 주제');
-      expect(mobileAgenda).toHaveClass('md:hidden');
+      expect(await screen.findByText('공유 토론 주제')).toBeInTheDocument();
       expect(
-        screen.getByRole('heading', { name: '공유 토론 주제' }).parentElement,
-      ).toHaveClass('hidden', 'md:flex');
+        screen.getByRole('button', { name: '토론 정보 펼치기' }),
+      ).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByTestId('mobile-agenda')).not.toBeInTheDocument();
     });
 
     it('displaying 상태 (NORMAL)에서는 AudienceNormalTimer에 올바른 props가 전달된다', async () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'displaying',
         syncedAt: null,
         error: null,
@@ -370,6 +548,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'displaying',
         syncedAt: null,
         error: null,
@@ -397,6 +580,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'displaying',
         syncedAt: null,
         error: null,
@@ -434,6 +622,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'displaying',
         syncedAt: null,
         error: null,
@@ -470,6 +663,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'displaying',
         syncedAt: null,
         error: null,
@@ -505,6 +703,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'displaying',
         syncedAt: null,
         error: null,
@@ -552,6 +755,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'finished',
         error: null,
       });
@@ -569,6 +777,7 @@ describe('AudienceSharePage', () => {
         name: '배열 범위를 벗어난 sequence',
         sequence: 10,
         table: mockDebateTableData.table,
+        handleAbort: true,
       },
       {
         name: 'TIME_BASED API 항목',
@@ -598,6 +807,11 @@ describe('AudienceSharePage', () => {
         mockUseAudienceShareState.mockReturnValue({
           chairmanPresence: 'present',
           connectionStatus: 'connected',
+          latestMessage: null,
+          latestMessageReceivedAt: null,
+          isSocketConnected: true,
+          recordingJoin: null,
+          closedRecordingSessionKeys: new Set<string>(),
           status: 'displaying',
           syncedAt: null,
           error: null,
@@ -637,6 +851,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'displaying',
         syncedAt: null,
         error: null,
@@ -690,6 +909,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'waiting',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'displaying',
         syncedAt: null,
         error: null,
@@ -706,6 +930,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'displaying',
         syncedAt: null,
         error: null,
@@ -722,6 +951,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'displaying',
         syncedAt: null,
         error: null,
@@ -743,6 +977,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'absent',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'displaying',
         syncedAt: null,
         error: null,
@@ -765,6 +1004,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'absent',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'displaying',
         syncedAt: null,
         error: null,
@@ -820,6 +1064,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'connecting',
         error: new AudienceShareError('SOCKET_STOMP_ERROR'),
       });
@@ -843,6 +1092,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'connecting',
         error: new AudienceShareError('SOCKET_STOMP_ERROR'),
       });
@@ -875,6 +1129,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'lost',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'displaying',
         syncedAt: null,
         error: null,
@@ -901,6 +1160,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'lost',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'displaying',
         syncedAt: null,
         error: null,
@@ -920,6 +1184,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'absent',
         connectionStatus: 'lost',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'displaying',
         syncedAt: null,
         error: null,
@@ -953,6 +1222,11 @@ describe('AudienceSharePage', () => {
       mockUseAudienceShareState.mockReturnValue({
         chairmanPresence: 'present',
         connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
         status: 'displaying',
         syncedAt: null,
         error: null,
@@ -970,6 +1244,7 @@ describe('AudienceSharePage', () => {
         expect(mockUseAudienceShareState).toHaveBeenCalledWith(123, {
           enabled: true,
           table: mockDebateTableData.table,
+          handleAbort: true,
         });
       });
 
@@ -981,6 +1256,7 @@ describe('AudienceSharePage', () => {
         expect(mockUseAudienceShareState).toHaveBeenCalledWith(123, {
           enabled: true,
           table: mockDebateTableData.table,
+          handleAbort: true,
         });
       });
       expect(await screen.findByTestId('timer-value')).toBeInTheDocument();

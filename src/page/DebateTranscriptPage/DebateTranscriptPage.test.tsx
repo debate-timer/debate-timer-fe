@@ -1,3 +1,4 @@
+import GlobalSettingsProvider from '../../components/GlobalSettingsProvider/GlobalSettingsProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -80,16 +81,20 @@ function renderPage(transcript: GetTranscriptResponseType) {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <GlobalPortal.Provider>
-        <MemoryRouter initialEntries={['/table/customize/1/end/transcript/9']}>
-          <Routes>
-            <Route
-              path="/table/customize/:tableId/end/transcript/:transcriptId"
-              element={<DebateTranscriptPage />}
-            />
-          </Routes>
-        </MemoryRouter>
-      </GlobalPortal.Provider>
+      <GlobalSettingsProvider>
+        <GlobalPortal.Provider>
+          <MemoryRouter
+            initialEntries={['/table/customize/1/end/transcript/9']}
+          >
+            <Routes>
+              <Route
+                path="/table/customize/:tableId/end/transcript/:transcriptId"
+                element={<DebateTranscriptPage />}
+              />
+            </Routes>
+          </MemoryRouter>
+        </GlobalPortal.Provider>
+      </GlobalSettingsProvider>
     </QueryClientProvider>,
   );
 }
@@ -164,11 +169,30 @@ describe('토론 속기록 화면', () => {
       expect(stepState('속기록 보정 중')).toBe('active');
       expect(
         screen.getByRole('link', { name: '토론 기록으로 가기' }),
-      ).toHaveAttribute('href', '/?tab=records');
+      ).toHaveAttribute('href', '/records');
       expect(stepState('분석 보고서 발행 중')).toBe('waiting');
       expect(screen.queryByRole('tab')).not.toBeInTheDocument();
       expect(
         screen.queryByText('정규직 과보호가 채용을 막습니다'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('실패한 기록은 다듬는 중 표시가 남아 있어도 진행 단계 대신 실패 사유를 보여준다', async () => {
+      renderPage({
+        ...doneTranscript,
+        status: 'FAILED',
+        refining: true,
+        lines: [],
+        report: null,
+        errorMessage: '전사된 발언이 없습니다.',
+      });
+
+      expect(
+        await screen.findByText('토론 기록을 만들지 못했어요'),
+      ).toBeInTheDocument();
+      expect(screen.getByText('전사된 발언이 없습니다.')).toBeInTheDocument();
+      expect(
+        screen.queryByText('토론 기록을 만들고 있어요'),
       ).not.toBeInTheDocument();
     });
 

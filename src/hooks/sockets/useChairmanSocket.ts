@@ -4,6 +4,7 @@ import { IMessage } from '@stomp/stompjs';
 import {
   CHAIRMAN_SESSION_HEADER,
   SocketEventType,
+  RecordingJoinPayload,
   SocketMessage,
   TimerDataPayload,
 } from '../../apis/sockets/type';
@@ -69,6 +70,7 @@ function parseMessageBody(message: IMessage): unknown {
  * @returns {Error | null} returns.error - 가장 최근에 발생한 소켓 오류입니다.
  */
 interface UseChairmanSocketOptions {
+  enabled?: boolean;
   /**
    * 소켓이 연결(재연결 포함)되거나, 서버가 `/chairman/{roomId}`로 현재 상태 공유를 요청했을 때 호출됩니다.
    * 연결된 동안에는 heartbeat로 `CHAIRMAN_HEARTBEAT_INTERVAL_MS`마다 호출됩니다.
@@ -87,7 +89,7 @@ export default function useChairmanSocket(
   roomId: number,
   options: UseChairmanSocketOptions = {},
 ) {
-  const { onSyncRequest, getAuthToken } = options;
+  const { onSyncRequest, getAuthToken, enabled = true } = options;
   const queryClient = useQueryClient();
   const {
     connect,
@@ -123,6 +125,8 @@ export default function useChairmanSocket(
 
   // 마지막으로 발행한 이벤트의 version
   const versionRef = useRef(0);
+  // 청중에게 보낸 마지막 타이머 전환 이벤트(SYNC 제외)의 version. 다기기 녹음의 턴 키로 쓴다.
+  const lastTransitionVersionRef = useRef<number | null>(null);
 
   // 사용자가 공유를 시작했는지 여부 (탭 복귀 시 자동 재연결 여부를 가른다)
   const hasStartedSharingRef = useRef(false);
@@ -167,7 +171,7 @@ export default function useChairmanSocket(
     disconnect();
     queryClient.removeQueries({
       queryKey: chairmanTokenQueryKey(String(roomId)),
-      exact: true,
+      exact: false,
     });
   }, [disconnect, queryClient, resetSignalState, roomId]);
 
@@ -220,6 +224,9 @@ export default function useChairmanSocket(
 
   // 서버로부터 토론 이벤트를 갱신해달라는 요청과 활성 사회자 교체 알림을 받게 될 채널 구독
   useEffect(() => {
+    if (!enabled) {
+      return;
+    }
     const destination = `/chairman/${roomId}`;
 
     resetSignalState();
@@ -251,7 +258,14 @@ export default function useChairmanSocket(
     return () => {
       unsubscribe(destination);
     };
-  }, [roomId, handleReplaced, resetSignalState, subscribe, unsubscribe]);
+  }, [
+    enabled,
+    roomId,
+    handleReplaced,
+    resetSignalState,
+    subscribe,
+    unsubscribe,
+  ]);
 
   // 연결된 동안 현재 상태를 주기적으로 공유해 청중이 사회자 연결 끊김을 감지할 수 있게 한다
   useEffect(() => {
@@ -277,11 +291,13 @@ export default function useChairmanSocket(
   }, [error, resetSignalState]);
 
   // 사회자 권한으로 특정 제어 메시지를 발행하는 함수
+  // 녹음 참여·종료 이벤트(RECORDING_OPENED·RECORDING_CLOSED)는 다기기 녹음 참가 정보(recording)를 함께 보냄
   const sendDebateEvent = useCallback(
     (
       eventType: SocketEventType,
       payload: TimerDataPayload | null,
       authToken: string,
+      recording?: RecordingJoinPayload,
     ) => {
       const destination = `/app/event/${roomId}`;
       let body: SocketMessage;
@@ -289,10 +305,13 @@ export default function useChairmanSocket(
       // 사회자가 새로고침해도 이전보다 큰 값이 되도록 현재 시각을 기준으로 증가
       const version = Math.max(versionRef.current + 1, Date.now());
 
+      if (isReplaced) {
+        return false;
+      }
       if (isTimerEventType(eventType)) {
         if (payload === null) {
           console.error('No payload for timer event.');
-          return;
+          return false;
         } else {
           body = {
             eventType,
@@ -300,6 +319,20 @@ export default function useChairmanSocket(
             version,
           };
         }
+      } else if (
+        eventType === 'RECORDING_OPENED' ||
+        eventType === 'RECORDING_CLOSED'
+      ) {
+        if (!recording) {
+          console.error('No recording join for recording event.');
+          return false;
+        }
+        body = {
+          eventType,
+          data: null,
+          version,
+          recording,
+        };
       } else {
         body = {
           eventType,
@@ -309,12 +342,26 @@ export default function useChairmanSocket(
       }
 
       versionRef.current = version;
-      publish(destination, body, {
+      const isPublished = publish(destination, body, {
         Authorization: authToken,
         [CHAIRMAN_SESSION_HEADER]: chairmanSessionIdRef.current,
       });
+      if (isPublished && isTimerEventType(eventType) && eventType !== 'SYNC') {
+        lastTransitionVersionRef.current = version;
+      }
+      return isPublished;
     },
-    [roomId, publish],
+    [roomId, publish, isReplaced],
+  );
+
+  /**
+   * 청중이 받은 마지막 타이머 전환 이벤트(재생·정지·이동·팀 전환 등, SYNC 제외)의 version.
+   * 청중 기기는 구간을 시작한 이벤트의 version으로 턴 키를 만들므로, 사회자 기기도 같은 값을 쓴다.
+   * 아직 보낸 적이 없으면 null이다.
+   */
+  const getLastTransitionVersion = useCallback(
+    () => lastTransitionVersionRef.current,
+    [],
   );
 
   return {
@@ -323,6 +370,7 @@ export default function useChairmanSocket(
     connect: connectChairmanSocket,
     disconnect: disconnectChairmanSocket,
     sendDebateEvent,
+    getLastTransitionVersion,
     isConnected,
     isReplaced,
     error,

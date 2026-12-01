@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import TimeBox from '../TimeBox/TimeBox';
+import TimeBox from '../../../../components/TimeBox/TimeBox';
+import TimeBoxManageButtons from '../TimeBoxManageButtons/TimeBoxManageButtons';
 import { useModal } from '../../../../hooks/useModal';
-import { useDragAndDrop } from '../../../../hooks/useDragAndDrop';
+import useDragAndDrop from '../../../../hooks/useDragAndDrop';
 import DefaultLayout from '../../../../layout/defaultLayout/DefaultLayout';
 import PropsAndConsTitle from '../../../../components/ProsAndConsTitle/PropsAndConsTitle';
 import HeaderTableInfo from '../../../../components/HeaderTableInfo/HeaderTableInfo';
@@ -15,6 +16,7 @@ import DTAdd from '../../../../components/icons/Add';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import LoadingIndicator from '../../../../components/LoadingIndicator/LoadingIndicator';
+import Button from '../../../../components/Button/Button';
 
 interface TimeBoxStepProps {
   initData: DebateTableData;
@@ -50,7 +52,7 @@ export default function TimeBoxStep(props: TimeBoxStepProps) {
   const footerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLDivElement>(null);
 
-  const { handleMouseDown, getDraggingStyles, DragAndDropWrapper } =
+  const { handlePointerDown, getDraggingStyles, DragAndDropWrapper } =
     useDragAndDrop({
       data: initTimeBox,
       setData: onTimeBoxChange,
@@ -105,15 +107,20 @@ export default function TimeBoxStep(props: TimeBoxStepProps) {
       <TimeBox
         key={index}
         info={info as TimeBoxInfo}
-        prosTeamName={initData.info.prosTeamName}
-        consTeamName={initData.info.consTeamName}
-        eventHandlers={{
-          onSubmitEdit: (updatedInfo: TimeBoxInfo) =>
-            handleSubmitEdit(index, updatedInfo),
-          onSubmitDelete: () => handleSubmitDelete(index),
-          onSubmitCopy: () => handleCopy(index),
-          onMouseDown: () => handleMouseDown(index),
-        }}
+        onDragPointerDown={(event) => handlePointerDown(index, event.pointerId)}
+        actions={
+          <TimeBoxManageButtons
+            info={info}
+            prosTeamName={initData.info.prosTeamName}
+            consTeamName={initData.info.consTeamName}
+            eventHandlers={{
+              onSubmitEdit: (updatedInfo: TimeBoxInfo) =>
+                handleSubmitEdit(index, updatedInfo),
+              onSubmitDelete: () => handleSubmitDelete(index),
+              onSubmitCopy: () => handleCopy(index),
+            }}
+          />
+        }
       />
     );
   };
@@ -200,8 +207,8 @@ export default function TimeBoxStep(props: TimeBoxStepProps) {
 
   return (
     <DefaultLayout>
-      <DefaultLayout.Header>
-        <DefaultLayout.Header.Left>
+      <DefaultLayout.ContentContainer>
+        <div className="mb-4 w-full max-w-4xl">
           {!isLoading && initData && (
             <HeaderTableInfo
               name={
@@ -211,8 +218,7 @@ export default function TimeBoxStep(props: TimeBoxStepProps) {
               }
             />
           )}
-        </DefaultLayout.Header.Left>
-        <DefaultLayout.Header.Center>
+
           {!isLoading && (
             <HeaderTitle
               title={
@@ -222,11 +228,7 @@ export default function TimeBoxStep(props: TimeBoxStepProps) {
               }
             />
           )}
-        </DefaultLayout.Header.Center>
-        <DefaultLayout.Header.Right />
-      </DefaultLayout.Header>
-
-      <DefaultLayout.ContentContainer>
+        </div>
         {isLoading && <LoadingIndicator />}
         {!isLoading && (
           <div
@@ -295,35 +297,28 @@ export default function TimeBoxStep(props: TimeBoxStepProps) {
           ref={footerRef}
           className="mx-auto mb-8 flex w-full max-w-4xl items-center justify-between gap-2"
         >
-          <button
+          <Button
+            variant="neutral"
+            aria-label={t('토론 정보 수정하기')}
             onClick={onEditTableInfoButtonClick}
-            className={clsx(
-              'flex h-full w-full gap-[12px] rounded-full p-[24px]',
-              {
-                'button disabled': isLoading,
-                'button enabled neutral': !isLoading,
-              },
-            )}
+            size="large"
+            className="min-w-0 flex-1"
             disabled={isLoading}
           >
-            <DTEdit className="h-full" />
+            <DTEdit className="size-6 shrink-0" aria-hidden="true" />
             {t('토론 정보 수정하기')}
-          </button>
+          </Button>
 
-          <button
+          <Button
+            aria-label={isEdit ? t('수정 완료') : t('추가하기')}
             onClick={onFinishButtonClick}
-            className={clsx(
-              'flex h-full w-full gap-[12px] rounded-full p-[24px]',
-              {
-                'button enabled brand': !isSubmitButtonDisabled,
-                'button disabled': isSubmitButtonDisabled,
-              },
-            )}
+            size="large"
+            className="min-w-0 flex-1"
             disabled={isSubmitButtonDisabled}
           >
-            <DTCheck className="h-full" />
+            <DTCheck className="size-6 shrink-0" aria-hidden="true" />
             {isEdit ? t('수정 완료') : t('추가하기')}
-          </button>
+          </Button>
         </div>
       </DefaultLayout.StickyFooterWrapper>
 

@@ -1,3 +1,4 @@
+import GlobalSettingsProvider from '../../components/GlobalSettingsProvider/GlobalSettingsProvider';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -19,29 +20,31 @@ function TestWrapper({
   const queryClient = new QueryClient();
   return (
     <QueryClientProvider client={queryClient}>
-      <GlobalPortal.Provider>
-        <MemoryRouter initialEntries={initialEntries}>
-          <Routes>
-            {/* TableComposition 테스트 경로 */}
-            <Route path="/composition" element={children} />
+      <GlobalSettingsProvider>
+        <GlobalPortal.Provider>
+          <MemoryRouter initialEntries={initialEntries}>
+            <Routes>
+              {/* TableComposition 테스트 경로 */}
+              <Route path="/composition" element={children} />
 
-            {/* 실제로 이동하고 싶은 /overview 경로 - 테스트용 컴포넌트 */}
-            <Route
-              path="/:lang/overview/customize/1"
-              element={<h1 data-testid="overview-page">Overview Page</h1>}
-            />
-            <Route
-              path="/overview/customize/1"
-              element={<h1 data-testid="overview-page">Overview Page</h1>}
-            />
-          </Routes>
-        </MemoryRouter>
-      </GlobalPortal.Provider>
+              {/* 실제로 이동하고 싶은 /overview 경로 - 테스트용 컴포넌트 */}
+              <Route
+                path="/:lang/overview/customize/1"
+                element={<h1 data-testid="overview-page">Overview Page</h1>}
+              />
+              <Route
+                path="/overview/customize/1"
+                element={<h1 data-testid="overview-page">Overview Page</h1>}
+              />
+            </Routes>
+          </MemoryRouter>
+        </GlobalPortal.Provider>
+      </GlobalSettingsProvider>
     </QueryClientProvider>
   );
 }
 
-vi.mock('./components/TimeBox/TimeBox', () => {
+vi.mock('../../components/TimeBox/TimeBox', () => {
   const DebatePanel = ({ children }: { children: React.ReactNode }) => (
     <div data-testid="timebox">{children}</div>
   );
@@ -58,6 +61,20 @@ vi.mock('./components/TimeBox/TimeBox', () => {
  */
 
 describe('TableComposition', () => {
+  it('작성 화면의 문서 이탈을 경고하고 언마운트 시 해제한다', () => {
+    const { unmount } = render(
+      <TestWrapper>
+        <TableCompositionPage />
+      </TestWrapper>,
+    );
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    unmount();
+    const afterLeave = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(afterLeave);
+    expect(afterLeave.defaultPrevented).toBe(false);
+  });
   beforeEach(() => {
     // 세션스토리지 초기화 등 필요한 작업
     sessionStorage.clear();
@@ -76,12 +93,14 @@ describe('TableComposition', () => {
     ).toBeInTheDocument();
 
     // Go to next step - TimeBoxStep
+    expect(screen.getAllByRole('banner')).toHaveLength(1);
     await userEvent.click(await screen.findByRole('button', { name: '다음' }));
     expect(
       await screen.findByRole('heading', { name: '주제 없음' }),
     ).toBeInTheDocument();
 
     // Check whether finish button is disabled
+    expect(screen.getAllByRole('banner')).toHaveLength(1);
     const finishButton = await screen.findByRole('button', {
       name: '추가하기',
     });

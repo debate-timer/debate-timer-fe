@@ -10,11 +10,13 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
 export class APIError extends Error {
   public readonly status: number;
   public readonly data: unknown;
+  public readonly code?: string;
 
-  constructor(message: string, status: number, data: unknown) {
+  constructor(message: string, status: number, data: unknown, code?: string) {
     super(message);
     this.status = status;
     this.data = data;
+    this.code = code;
     this.name = 'APIError';
   }
 }
@@ -23,6 +25,9 @@ export class APIError extends Error {
 export interface RequestOptions {
   headers?: Record<string, string>;
   timeout?: number;
+  expectedMemberId?: string;
+  expectedAuthRevision?: number;
+  skipAccessToken?: boolean;
 }
 
 // Low-level http request function
@@ -48,6 +53,9 @@ export async function request<T>(
     // If successful, return it
     return response;
   } catch (error) {
+    if (axios.isCancel(error)) {
+      throw error;
+    }
     if (axios.isAxiosError(error)) {
       // If error is raised during API request,
       // pass it as an APIError
@@ -62,6 +70,7 @@ export async function request<T>(
         message,
         error.response?.status || 500,
         responseData,
+        error.code,
       );
       // Axios 인터셉터에서 이미 보낸 에러는 APIError로 감싼 뒤에도
       // ErrorBoundary/전역 핸들러에서 중복 수집되지 않도록 캡처 상태를 전달한다.
