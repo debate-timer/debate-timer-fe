@@ -1,83 +1,91 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import usePostTranscript from '../../../hooks/mutations/usePostTranscript';
 import {
+  clearTranscriptDraft,
   countPendingSegments,
   getSubmittedTranscriptId,
   getTranscriptDraft,
   hasTranscriptDraft,
-  markTranscriptDraftEnded,
-  retryTranscriptSubmit,
-  TRANSCRIPT_DRAFT_CHANGE_EVENT,
+  setSubmittedTranscriptId,
+  toSpeechSegments,
 } from '../../../util/transcriptDraft';
 
-// 'error'는 다시 보낼 수 있는 실패, 'failed'는 서버가 기록을 만들지 못하고 끝내 다시 시도해도 바뀌지 않는 실패다.
 export type SubmitTranscriptStatus =
-  'none' | 'transcribing' | 'submitting' | 'ready' | 'error' | 'failed';
+  'none' | 'transcribing' | 'submitting' | 'ready' | 'error';
 
-// 전사 대기 만료는 초안 변경 없이 오므로 대기 중에는 주기적으로 다시 읽는다.
+// Soniox 전사 결과는 타이머 화면에서 시작한 요청이 초안(sessionStorage)에 직접 쓰므로 주기적으로 다시 읽는다.
 export const PENDING_POLL_INTERVAL_MS = 500;
 
-interface SubmitSnapshot {
-  transcriptId: number | null;
-  pendingCount: number;
-  hasDraft: boolean;
-  isFailed: boolean;
-}
-
-function readSnapshot(tableId: number): SubmitSnapshot {
+function readPendingCount(tableId: number): number {
   const draft = getTranscriptDraft(tableId);
-  return {
-    transcriptId: getSubmittedTranscriptId(tableId),
-    pendingCount: draft ? countPendingSegments(draft, Date.now()) : 0,
-    hasDraft: hasTranscriptDraft(tableId),
-    isFailed: draft?.isSubmitFailed ?? false,
-  };
-}
-
-function isSameSnapshot(a: SubmitSnapshot, b: SubmitSnapshot) {
-  return (
-    a.transcriptId === b.transcriptId &&
-    a.pendingCount === b.pendingCount &&
-    a.hasDraft === b.hasDraft &&
-    a.isFailed === b.isFailed
-  );
+  return draft ? countPendingSegments(draft, Date.now()) : 0;
 }
 
 /**
- * 토론 종료 화면에 들어오면 타이머 화면에서 쌓은 기록 초안을 끝낸 것으로 표시한다.
- * 제출은 앱 수명의 `useTranscriptDraftSubmitter`가 맡으므로 이 화면을 바로 떠나도 이어진다.
- * 이 훅은 초안의 전사 대기·제출 결과를 읽어 표시 상태로 돌려준다.
+ * 토론 종료 화면에 들어오면 타이머 화면에서 쌓은 기록 초안을 서버로 한 번 보낸다.
+ * Soniox 모드에서 아직 전사 중인 구간이 있으면 모두 끝난 뒤 보낸다.
+ * 받은 기록 ID는 테이블별로 보관해 새로고침해도 다시 보내지 않는다.
  */
 export default function useSubmitTranscript(tableId: number) {
-  const [snapshot, setSnapshot] = useState(() => readSnapshot(tableId));
+  const [transcriptId, setTranscriptId] = useState<number | null>(() =>
+    getSubmittedTranscriptId(tableId),
+  );
+  const [hasDraft, setHasDraft] = useState(() => hasTranscriptDraft(tableId));
+  const [pendingCount, setPendingCount] = useState(() =>
+    readPendingCount(tableId),
+  );
+  const [isFailed, setIsFailed] = useState(false);
+  const hasRequestedRef = useRef(false);
 
-  const refresh = useCallback(
-    () =>
-      setSnapshot((previous) => {
-        const next = readSnapshot(tableId);
-        return isSameSnapshot(previous, next) ? previous : next;
-      }),
-    [tableId],
+  // 요청 상태는 Mutation 관찰자 대신 콜백으로 직접 관리한다.
+  // StrictMode의 effect 재실행 중 시작한 요청은 관찰자 상태가 갱신되지 않을 수 있다.
+  const { mutate } = usePostTranscript(
+    (id) => {
+      setSubmittedTranscriptId(tableId, id);
+      clearTranscriptDraft(tableId);
+      setTranscriptId(id);
+    },
+    () => setIsFailed(true),
   );
 
-  useEffect(() => {
-    markTranscriptDraftEnded(tableId, Date.now());
-    refresh();
-    window.addEventListener(TRANSCRIPT_DRAFT_CHANGE_EVENT, refresh);
-    return () =>
-      window.removeEventListener(TRANSCRIPT_DRAFT_CHANGE_EVENT, refresh);
-  }, [refresh, tableId]);
-
-  const { transcriptId, pendingCount, hasDraft, isFailed } = snapshot;
+  const submit = useCallback(() => {
+    const draft = getTranscriptDraft(tableId);
+    if (!draft) {
+      return;
+    }
+    setIsFailed(false);
+    mutate({
+      tableId,
+      body: { segments: toSpeechSegments(draft), sttMode: draft.sttMode },
+    });
+  }, [mutate, tableId]);
 
   useEffect(() => {
     if (pendingCount === 0) {
       return;
     }
-    const timer = setInterval(refresh, PENDING_POLL_INTERVAL_MS);
+    const timer = setInterval(() => {
+      const nextPendingCount = readPendingCount(tableId);
+      setPendingCount(nextPendingCount);
+      if (nextPendingCount === 0) {
+        setHasDraft(hasTranscriptDraft(tableId));
+      }
+    }, PENDING_POLL_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [pendingCount, refresh]);
+  }, [pendingCount, tableId]);
 
-  const retry = useCallback(() => retryTranscriptSubmit(tableId), [tableId]);
+  useEffect(() => {
+    if (
+      hasRequestedRef.current ||
+      transcriptId !== null ||
+      !hasDraft ||
+      pendingCount > 0
+    ) {
+      return;
+    }
+    hasRequestedRef.current = true;
+    submit();
+  }, [hasDraft, pendingCount, submit, transcriptId]);
 
   const getStatus = (): SubmitTranscriptStatus => {
     if (transcriptId !== null) {
@@ -95,5 +103,5 @@ export default function useSubmitTranscript(tableId: number) {
     return 'none';
   };
 
-  return { status: getStatus(), transcriptId, pendingCount, retry };
+  return { status: getStatus(), transcriptId, pendingCount, retry: submit };
 }
