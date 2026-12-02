@@ -3,6 +3,7 @@ import { PiBroadcast } from 'react-icons/pi';
 import { IoMicSharp, IoAlarmSharp } from 'react-icons/io5';
 import { DebateControls } from '../hooks/useDebateControls';
 import Chip from '../../../components/Chip/Chip';
+import Tooltip from '../../../components/Tooltip/Tooltip';
 import DebateFeatureDot from './DebateFeatureDot';
 
 interface DebateFeatureIndicatorsProps {
@@ -17,16 +18,17 @@ const FEATURES = [
 ] as const;
 
 const ROW_CLASS =
-  'group relative flex rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
-const TOOLTIP_CLASS =
-  'pointer-events-none absolute top-full left-1/2 z-40 mt-2 -translate-x-1/2 rounded-lg bg-neutral-900 px-3 py-2 text-ui-caption whitespace-nowrap text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100';
+  'flex rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
 const STATE_VARIANT = {
   inactive: 'secondary',
   active: 'primary',
   error: 'error',
 } as const;
 
-/** 32px 높이의 아이콘·상태 점을 표시하며 호버와 키보드 포커스에 이름·상태를 제공함. */
+/**
+ * 32px 높이의 아이콘·상태 점을 표시하며 공용 `Tooltip`으로
+ * 마우스 호버·키보드 포커스·터치 롱프레스에 이름·상태를 제공함.
+ */
 export default function DebateFeatureIndicators(
   props: DebateFeatureIndicatorsProps,
 ) {
@@ -46,22 +48,19 @@ export default function DebateFeatureIndicators(
       className="flex items-center gap-2"
       aria-live="polite"
     >
-      {visibleFeatures.map(([key, label, Icon]) => (
-        <li
-          key={key}
-          tabIndex={0}
-          aria-label={`${t(label)}: ${LABELS[statuses[key]]}`}
-          className={ROW_CLASS}
-        >
-          <Chip variant={STATE_VARIANT[statuses[key]]} shape="rounded">
-            <Icon aria-hidden="true" />
-            <DebateFeatureDot status={statuses[key]} />
-          </Chip>
-          <span className={TOOLTIP_CLASS} aria-hidden="true">
-            {t(label)}: {LABELS[statuses[key]]}
-          </span>
-        </li>
-      ))}
+      {visibleFeatures.map(([key, label, Icon]) => {
+        const description = `${t(label)}: ${LABELS[statuses[key]]}`;
+        return (
+          <Tooltip key={key} content={description} placement="bottom">
+            <li tabIndex={0} aria-label={description} className={ROW_CLASS}>
+              <Chip variant={STATE_VARIANT[statuses[key]]} shape="rounded">
+                <Icon aria-hidden="true" />
+                <DebateFeatureDot status={statuses[key]} />
+              </Chip>
+            </li>
+          </Tooltip>
+        );
+      })}
     </ul>
   );
 }
