@@ -51,7 +51,7 @@ Vite 설정·패키지 매니페스트·잠금 파일·`.node-version`·공통 s
   Storybook 전역 decorator는 `.storybook/StoryRouter.tsx`의 data router를 사용함.
 - 정상값뿐 아니라 null·잘못된 타입·경계값·중복 이벤트·재연결처럼 계약을 깨뜨릴
   수 있는 경로를 검사함. 같은 계약의 입력 조합은 `it.each`로 묶음.
-- 마우스·터치·키보드 분기가 있는 상호작용 UI는 `pointerType: 'mouse'`와 `pointerType: 'touch'`(롱프레스·이동 취소·클릭 억제·외부 해제 포함) 및 키보드(`Escape` 닫기·포커스 복귀) 경로를 함께 검증함.
+- 마우스·터치·키보드 분기가 있는 상호작용 UI는 컴포넌트가 제공하는 입력 경로(`pointerType: 'mouse'`·`'touch'`, 키보드)를 함께 검증함. 롱프레스(이동 취소·클릭 억제·외부 해제)나 `Escape` 닫기·포커스 복귀는 해당 동작을 제공하는 UI에서 검증함.
 
 직접 API 테스트의 범위와 handler 공유 규칙은 [데이터·실시간 컨벤션](data-and-realtime.md)이
 소유함. 근거는 `src/apis/apis/live.test.ts`,
