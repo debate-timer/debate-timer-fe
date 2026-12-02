@@ -20,10 +20,12 @@ vi.mock('../../apis/apis/member', () => ({
 const SETTINGS_A: GetMemberSettingsResponseType = {
   language: 'ko',
   volume: 0.3,
+  timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 3 },
 };
 const SETTINGS_B: GetMemberSettingsResponseType = {
   language: 'en',
   volume: 0.8,
+  timerControl: { layout: 'DOCK', autoHide: true, hideDelay: 5 },
 };
 
 function createWrapper(client: QueryClient) {
@@ -159,6 +161,22 @@ describe('회원 설정 서버 상태', () => {
     expect(client.getQueryData(['MemberSettings', '1'])).toEqual(SETTINGS_B);
   });
 
+  it('timerControl 부분 수정 성공 시 해당 부분 객체만 전달하고 서버의 전체 최종 응답으로 계정 캐시를 갱신한다', async () => {
+    client.setQueryData(['MemberSettings', '1'], SETTINGS_A);
+    const { result } = renderHook(() => usePatchMemberSettings('1'), {
+      wrapper: createWrapper(client),
+    });
+    await act(async () => {
+      await result.current.mutateAsync({
+        timerControl: { layout: 'DOCK', hideDelay: 5 },
+      });
+    });
+    expect(patchMemberSettings).toHaveBeenCalledWith({
+      timerControl: { layout: 'DOCK', hideDelay: 5 },
+    });
+    expect(client.getQueryData(['MemberSettings', '1'])).toEqual(SETTINGS_B);
+  });
+
   it('동일 계정의 토큰이 재발급돼도 저장 결과를 캐시에 반영한다', async () => {
     vi.mocked(patchMemberSettings).mockImplementationOnce(async () => {
       localStorage.setItem('accessToken', 'refreshed-token-1');
@@ -209,6 +227,30 @@ describe('회원 설정 서버 상태', () => {
     expect(client.getQueryData(['MemberSettings', '1'])).toEqual(SETTINGS_A);
   });
 
+  it('timerControl 부분 수정 실패 시 지역 오류를 반환하고 기존 계정 캐시의 timerControl을 보존한다', async () => {
+    const error = new Error('저장 실패');
+    vi.mocked(patchMemberSettings).mockRejectedValueOnce(error);
+    client.setQueryData(['MemberSettings', '1'], SETTINGS_A);
+    const { result } = renderHook(() => usePatchMemberSettings('1'), {
+      wrapper: createWrapper(client),
+    });
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({
+          timerControl: { layout: 'DOCK', hideDelay: 5 },
+        }),
+      ).rejects.toBe(error);
+    });
+    await waitFor(() => expect(result.current.error).toBe(error));
+    expect(
+      client.getQueryData<GetMemberSettingsResponseType>([
+        'MemberSettings',
+        '1',
+      ])?.timerControl,
+    ).toEqual(SETTINGS_A.timerControl);
+    expect(client.getQueryData(['MemberSettings', '1'])).toEqual(SETTINGS_A);
+  });
+
   it('이전 계정 훅으로 새 계정 인증을 사용한 수정을 보내지 않는다', async () => {
     const { result } = renderHook(() => usePatchMemberSettings('1'), {
       wrapper: createWrapper(client),
@@ -245,7 +287,11 @@ describe('회원 설정 서버 상태', () => {
     client.removeQueries({ queryKey: ['MemberSettings', '1'] });
     client.setQueryData(['MemberSettings', '2'], SETTINGS_B);
     await act(async () => {
-      resolveA({ language: 'ko', volume: 0.9 });
+      resolveA({
+        language: 'ko',
+        volume: 0.9,
+        timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 3 },
+      });
     });
     expect(client.getQueryData(['MemberSettings', '2'])).toEqual(SETTINGS_B);
     expect(client.getQueryData(['MemberSettings', '1'])).toBeUndefined();

@@ -46,17 +46,18 @@ MP-02 구현·테스트·리뷰와 도크 개편 선행 설정 확장의 제품 
 
 ### 타이머 조작부 레이아웃과 도크 자동 숨김 (목표)
 
-**확정 정책·목표:** 타이머 조작부 개편에 따라 FE·BE 공통 설정 DTO에 아래 세 필드를 추가함. 근거는 [SHARED-DEC-002](../decisions/shared.md#shared-dec-002--타이머-조작부-도크-개편과-전역-설정-확장)임.
+**확정 정책·목표:** 타이머 조작부 개편에 따라 FE·BE 공통 설정 DTO에 중첩 객체 `timerControl`과 하위 세 필드를 추가함. 근거는 [SHARED-DEC-002](../decisions/shared.md#shared-dec-002--타이머-조작부-도크-개편과-전역-설정-확장)임.
 
 | 필드 | 타입·허용값 | 기존 회원 마이그레이션 | 신규 회원 기본값 | 비회원 기본값 | 설정 모달 UI |
 | --- | --- | --- | --- | --- | --- |
-| `timerControlLayout` | `'CLASSIC' \| 'DOCK'` | `'CLASSIC'` | `'DOCK'` | `'DOCK'` | 레이아웃 선택 |
-| `isDockAutoHide` | `boolean` | `false` (고정) | `false` (고정) | `false` (고정) | `ToggleButton` |
-| `dockAutoHideDelaySeconds` | `1 \| 2 \| 3 \| 4 \| 5` (정수, 1초 단위) | `3` | `3` | `3` | `DropdownMenu` (`renderInPortal`, `1초`~`5초`) |
+| `timerControl` | `{ layout, autoHide, hideDelay }` (중첩 객체) | 하위 필드 기준 적용 | 하위 필드 기준 적용 | 하위 필드 기준 적용 | 도크 조작부 설정 묶음 |
+| `timerControl.layout` | `'CLASSIC' \| 'DOCK'` | `'CLASSIC'` | `'DOCK'` | `'DOCK'` | 레이아웃 선택 |
+| `timerControl.autoHide` | `boolean` | `false` (고정) | `false` (고정) | `false` (고정) | `ToggleButton` |
+| `timerControl.hideDelay` | `1 \| 2 \| 3 \| 4 \| 5` (정수, 1초 단위) | `3` | `3` | `3` | `DropdownMenu` (`renderInPortal`, `1초`~`5초`) |
 
-- **조건부 노출:** `timerControlLayout === 'CLASSIC'`일 때 자동 숨김 관련 필드(`isDockAutoHide`, `dockAutoHideDelaySeconds`)는 설정 모달에서 숨김 처리함. `timerControlLayout === 'DOCK'`이고 `isDockAutoHide === true`일 때만 `dockAutoHideDelaySeconds`를 노출함.
-- **실행 중 즉시 전환:** 타이머 실행 중에 `timerControlLayout`을 변경하면 실행 상태를 유지한 채 즉시 조작부 UI를 전환함. 조작부 상세 동작은 [타이머 조작부 레이아웃](timer-control-layout.md)이 소유함.
-- **저장 수명 준용:** 기존 전역 설정의 계정별 격리, 500ms 지연 저장·조작 완료/모달 닫기 시 발행, PATCH `null` 유지 정책을 그대로 적용함. 기존 회원의 `CLASSIC` 기본값 안내나 새 UI 온보딩은 별도 작업 범위임.
+- **조건부 노출:** `timerControl.layout === 'CLASSIC'`일 때 자동 숨김 관련 필드(`timerControl.autoHide`, `timerControl.hideDelay`)는 설정 모달에서 숨김 처리함. `timerControl.layout === 'DOCK'`이고 `timerControl.autoHide === true`일 때만 `timerControl.hideDelay`를 노출함.
+- **실행 중 즉시 전환:** 타이머 실행 중에 `timerControl.layout`을 변경하면 실행 상태를 유지한 채 즉시 조작부 UI를 전환함. 조작부 상세 동작은 [타이머 조작부 레이아웃](timer-control-layout.md)이 소유함.
+- **저장 수명 준용:** 기존 전역 설정의 계정별 격리, 500ms 지연 저장·조작 완료/모달 닫기 시 발행, 최상위와 `timerControl` 내부 필드의 PATCH `null` 유지 정책을 그대로 적용함. 기존 회원의 `CLASSIC` 기본값 안내나 새 UI 온보딩은 별도 작업 범위임.
 
 ### 회원·비회원과 계정 전환
 
@@ -137,9 +138,9 @@ URL·언어 감지와 동기화의 구현 계약은 [앱·라우팅·국제화](
 | 음량      | 빠른 조절·종소리·모달이 공용 값을 사용함               | MP-04에서 기본·피드백·사회자 투표의 설정 진입점을 연결했음    |
 | 언어 | 자동 캐시를 끄고 링크·저장 언어·직접 선택을 구분함 | 실제 브라우저 이력·인증 복귀 검증을 별도로 수행함 |
 | 설정 모달 | 일반 화면의 일반·문의·계정 영역을 구현함 | MP-04에서 타이머 설정을 연결했음. 청중은 언어·로그인만 제공함 |
-| 타이머 조작부 설정 | 현재 API·DTO·모달은 `language`·`volume`만 지원함 | `timerControlLayout`·`isDockAutoHide`·`dockAutoHideDelaySeconds`는 FE·BE 선행 PR에서 추가 예정임 |
+| 타이머 조작부 설정 | FE 전역 설정 데이터 계층(회원 설정 API·요청/응답 타입·MSW·`GlobalSettingsProvider`·저장 큐·비회원 브라우저 저장소)에 `timerControl` (`layout`, `autoHide`, `hideDelay`) 확장을 로컬 구현함 | `SettingsModal`의 설정 UI 노출은 도크 연결 PR(PR 3-B)로 이관했으며, BE DTO 연동 및 실제 서버·재로그인 검증이 필요함 |
 
-근거는 [회원 API](../../../src/apis/apis/member.ts), [설정 조회 훅](../../../src/hooks/query/useGetMemberSettings.ts), [설정 변경 훅](../../../src/hooks/mutations/usePatchMemberSettings.ts), [종소리 훅](../../../src/page/TimerPage/hooks/useBellSound.ts), [i18n 초기화](../../../src/i18n.ts), [언어 선택기](../../../src/layout/components/header/LanguageSelector.tsx)임.
+근거는 [회원 API](../../../src/apis/apis/member.ts), [설정 조회 훅](../../../src/hooks/query/useGetMemberSettings.ts), [설정 변경 훅](../../../src/hooks/mutations/usePatchMemberSettings.ts), [종소리 훅](../../../src/page/TimerPage/hooks/useBellSound.ts), [i18n 초기화](../../../src/i18n.ts), [언어 선택기](../../../src/layout/components/header/LanguageSelector.tsx), [타이머 조작부 타입](../../../src/types/timerControl.ts), [타이머 조작부 설정 유틸](../../../src/util/timerControlSettings.ts), [설정 컨트롤러](../../../src/util/settingsController.ts)임.
 
 ## 인접 기능과의 경계
 

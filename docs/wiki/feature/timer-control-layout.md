@@ -19,13 +19,13 @@
 | 도크 | 화면 하단에 배치되어 타이머 조작 버튼을 묶어 제공하는 조작 영역임 |
 | 주 영역 `(주)` | 재생·일시정지·초기화 등 핵심 타이머 제어 버튼을 담는 영역임. 강한 강조색과 비주 영역보다 소폭 높은 높이로 위계를 구분함 |
 | 서브 영역 | 보조 타이머, 진영 전환, 피드백 시간 조절·종료 이동 등 타이머별 보조 조작을 담는 중립색 영역임 |
-| 도크 자동 숨김 | `DOCK` 모드에서 도크를 평소 숨겼다가 하단 감지 영역 진입 또는 터치 호출 시 표시하고 지연 시간 후 다시 숨기는 옵션(`isDockAutoHide`)임 |
-| 숨김 지연 시간 | `DOCK` 자동 숨김 모드에서 도크 호버 이탈 후 다시 숨길 때까지의 대기 시간(`dockAutoHideDelaySeconds`, 1~5초)임 |
+| 도크 자동 숨김 | `DOCK` 모드에서 도크를 평소 숨겼다가 하단 감지 영역 진입 또는 터치 호출 시 표시하고 지연 시간 후 다시 숨기는 옵션(`timerControl.autoHide`)임 |
+| 숨김 지연 시간 | `DOCK` 자동 숨김 모드에서 도크 호버 이탈 후 다시 숨길 때까지의 대기 시간(`timerControl.hideDelay`, 1~5초)임 |
 | 공용 툴팁 | 마우스 호버·키보드 포커스·터치 롱프레스 시 버튼 역할과 단축키를 안내하는 공용 표시 요소임 |
 
 ## 기본 동작
 
-1. 타이머 화면은 [전역 설정](settings.md#타이머-조작부-레이아웃과-도크-자동-숨김-목표)의 `timerControlLayout` 적용값에 따라 `CLASSIC` 또는 `DOCK`을 렌더링함.
+1. 타이머 화면은 [전역 설정](settings.md#타이머-조작부-레이아웃과-도크-자동-숨김-목표)의 `timerControl.layout` 적용값에 따라 `CLASSIC` 또는 `DOCK`을 렌더링함.
 2. 타이머 실행 중에 레이아웃을 `CLASSIC` ↔ `DOCK`으로 변경하면 진행 중인 타이머·차례·보조 상태를 초기화하지 않고 유지한 채 즉시 조작부 UI만 전환함.
 3. 도크 통합, 답변 시간 팝오버화, 작전 시간 모달화, 도크 자동 숨김, 도크 버튼 공용 툴팁 적용은 모두 `DOCK` 전용임. `CLASSIC`은 현행 UI와 동작을 변경하지 않음.
 
@@ -42,7 +42,7 @@
 | 피드백 타이머 (`FEEDBACK`) | 좌측 제목 아래에 시간 조절 버튼 4개(`-5분`, `-1분`, `+1분`, `+5분`)를, 우측 원형 타이머 아래에 브랜드 강조색 `TimerController`를, 화면 하단 고정 위치에 `종료 화면으로 돌아가기` 버튼(`GoToDebateEndButton`)을 배치함 | 시간 조절 버튼은 실행 중 비활성화함 |
 
 - `RoundControlRow`는 첫 차례에서 이전 버튼을 숨기고, 마지막 차례에서 다음 버튼 자리에 토론 종료 버튼을 표시하며 500ms 쿨다운을 공유함.
-- `timerControlLayout === 'CLASSIC'`이면 도크 자동 숨김을 적용하지 않으며 설정 모달에서도 자동 숨김 관련 항목을 숨김.
+- `timerControl.layout === 'CLASSIC'`이면 도크 자동 숨김을 적용하지 않으며 설정 모달에서도 자동 숨김 관련 항목을 숨김.
 - 구현 근거: [TimerPage](../../../src/page/TimerPage/TimerPage.tsx), [TimerView](../../../src/page/TimerPage/components/TimerView.tsx), [NormalTimer](../../../src/page/TimerPage/components/NormalTimer.tsx), [TimeBasedTimer](../../../src/page/TimerPage/components/TimeBasedTimer.tsx), [RoundControlRow](../../../src/page/TimerPage/components/RoundControlRow.tsx), [CompactTimeoutTimer](../../../src/page/TimerPage/components/CompactTimeoutTimer.tsx), [AnswerTimeTimer](../../../src/page/TimerPage/components/AnswerTimeTimer.tsx), [FeedbackTimerPage](../../../src/page/TimerPage/FeedbackTimerPage.tsx), [FeedbackTimer](../../../src/page/TimerPage/components/FeedbackTimer.tsx).
 
 ### `DOCK` 레이아웃 — 공통 규칙
@@ -93,14 +93,14 @@
 
 **지식 상태:** 확정 정책 · 목표임.
 
-- `isDockAutoHide === false`(고정)이면 도크를 하단 제 위치에 상시 노출함.
-- `isDockAutoHide === true`(자동 숨김)이면 다음 규칙을 적용함.
+- `timerControl.autoHide === false`(고정)이면 도크를 하단 제 위치에 상시 노출함.
+- `timerControl.autoHide === true`(자동 숨김)이면 다음 규칙을 적용함.
   - 타이머 화면 진입 직후 도크를 잠시 보여준 뒤 자동으로 숨김.
   - 마우스가 화면 하단 감지 영역(실제 구현된 도크 높이에 맞춰 설정)에 진입할 때 도크를 노출함.
   - 터치 환경(호버 미지원)에서도 사용할 수 있도록 하단 영역 탭·스와이프 등 명시적 터치 트리거를 함께 제공함.
   - 키보드 포커스가 도크 내부로 진입하면 숨겨진 도크를 다시 표시하고 포커스가 도크 안에 머무는 동안 숨기지 않음.
-  - 마우스는 **도크 위 호버 중일 때만 숨기지 않으며**, 도크 호버 이탈 또는 키보드 포커스 이탈 시점부터 전역 설정의 `dockAutoHideDelaySeconds`(1~5초, `step = 1초`, 기본값 3초) 경과 시 다시 숨김.
-  - 터치로 도크를 호출한 경우에는 도크가 열린 시점(도크 내 터치 조작이 이어지면 마지막 터치 조작 종료 시점)부터 `dockAutoHideDelaySeconds` 경과 시 다시 숨기며, 도크 바깥 영역을 터치하면 즉시 숨김.
+  - 마우스는 **도크 위 호버 중일 때만 숨기지 않으며**, 도크 호버 이탈 또는 키보드 포커스 이탈 시점부터 전역 설정의 `timerControl.hideDelay`(1~5초, `step = 1초`, 기본값 3초) 경과 시 다시 숨김.
+  - 터치로 도크를 호출한 경우에는 도크가 열린 시점(도크 내 터치 조작이 이어지면 마지막 터치 조작 종료 시점)부터 `timerControl.hideDelay` 경과 시 다시 숨기며, 도크 바깥 영역을 터치하면 즉시 숨김.
   - 등장과 숨김 애니메이션은 공용 `Overlay`의 위쪽 등장 방향(`direction="up"`)을 사용함.
 
 ### 공용 툴팁 (`Tooltip`)
@@ -115,13 +115,13 @@
 
 ## 현재 구현과 목표의 차이
 
-**구현에서 확인한 사실:** 현재 저장소는 `CLASSIC` 조작부와 선행 공용 `Tooltip`(`DebateFeatureIndicators` 적용 포함)이 구현되어 있으며, 전역 설정 확장과 `DOCK` 관련 조작부는 아직 미구현 상태임.
+**구현에서 확인한 사실:** 현재 저장소는 `CLASSIC` 조작부, 선행 공용 `Tooltip`(`DebateFeatureIndicators` 적용 포함), FE 전역 설정 데이터 계층(`timerControl`)이 로컬 구현되어 있으며, `SettingsModal` UI 노출·BE DTO 연동과 `DOCK` 관련 조작부는 아직 미구현 상태임.
 
 | 영역 | 현재 확인한 사실 | 목표와의 차이 및 분리 단위 |
 | --- | --- | --- |
-| `CLASSIC` 레이아웃 | 일반·자유토론·피드백 타이머의 현행 UI로 동작 중임 | 현행 유지 대상임. `timerControlLayout === 'CLASSIC'` 분기로 보존함 |
+| `CLASSIC` 레이아웃 | 일반·자유토론·피드백 타이머의 현행 UI로 동작 중임 | 현행 유지 대상임. `timerControl.layout === 'CLASSIC'` 분기로 보존함 |
 | 공용 `Tooltip` | `src/components/Tooltip/`으로 공용 추출하고 `DebateFeatureIndicators`에 적용함(배치 보정·단축키 병기·마우스·터치 롱프레스·키보드 `Escape`·접근성 구현 완료) | 도크 및 차례 이동·종료 버튼 적용은 핵심 도크 구현 PR에서 연결함 |
-| 전역 설정 확장 | `language`·`volume`만 FE·BE에 존재함 | `timerControlLayout`·`isDockAutoHide`·`dockAutoHideDelaySeconds` 추가 필요 (FE·BE 선행 PR) |
+| 전역 설정 확장 | FE 전역 설정 데이터 계층(`timerControl`: `layout`·`autoHide`·`hideDelay`)을 확장 구현함 (`SettingsModal` UI는 미노출 상태) | `SettingsModal` UI 노출은 도크 연결 PR(PR 3-B)에서 연결하고, BE DTO 확장·실제 서버 연동은 별도임 |
 | `DOCK` 조작부·서브 타이머 | 미구현 상태임 | 일반·자유토론·피드백 도크, 답변 시간 팝오버, 작전 시간 모달, 자동 숨김 구현 필요 (핵심 PR) |
 | 기존 화면 터치 대응·온보딩 | `Table` 카드 호버 액션, 헤더 `title` 버튼, 기존 회원 온보딩 미정비 상태임 | 도크 개편 Outrange로 별도 후속 PR·온보딩 작업에 분리함 |
 

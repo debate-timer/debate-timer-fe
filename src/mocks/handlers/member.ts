@@ -1,7 +1,15 @@
 import { http, HttpResponse } from 'msw';
 import { ApiUrl } from '../../apis/endpoints';
 import { GetMemberSettingsResponseType } from '../../apis/responses/member';
-import { isSupportedLang } from '../../util/languageRouting';
+import {
+  DEFAULT_TIMER_CONTROL_SETTINGS,
+  NullableTimerControlSettingsPatch,
+} from '../../types/timerControl';
+import { isSupportedLang, SupportedLang } from '../../util/languageRouting';
+import {
+  isTimerControlHideDelay,
+  isTimerControlLayout,
+} from '../../util/timerControlSettings';
 
 const MEMBER_SETTINGS = new Map<string, GetMemberSettingsResponseType>();
 
@@ -10,39 +18,105 @@ export function resetMemberSettings(): void {
   MEMBER_SETTINGS.clear();
 }
 
-function getSettings(token: string): GetMemberSettingsResponseType {
-  return MEMBER_SETTINGS.get(token) ?? { language: null, volume: 0.5 };
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isSettingsPatch(value: unknown): value is {
-  language?: 'ko' | 'en' | null;
-  volume?: number | null;
-} {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
+function getSettings(token: string): GetMemberSettingsResponseType {
+  const saved = MEMBER_SETTINGS.get(token);
+  if (!saved) {
+    return {
+      language: null,
+      volume: 0.5,
+      timerControl: { ...DEFAULT_TIMER_CONTROL_SETTINGS },
+    };
   }
-  const body = value as Record<string, unknown>;
-  if (body.language == null && body.volume == null) {
+  return {
+    language: saved.language,
+    volume: saved.volume,
+    timerControl: { ...saved.timerControl },
+  };
+}
+
+function isValidTimerControlPatch(
+  value: unknown,
+): value is NullableTimerControlSettingsPatch {
+  if (!isPlainObject(value)) {
     return false;
   }
   if (
-    'language' in body &&
-    body.language !== null &&
-    (typeof body.language !== 'string' || !isSupportedLang(body.language))
+    'layout' in value &&
+    value.layout !== null &&
+    value.layout !== undefined &&
+    !isTimerControlLayout(value.layout)
   ) {
     return false;
   }
   if (
-    'volume' in body &&
-    body.volume !== null &&
-    (typeof body.volume !== 'number' ||
-      !Number.isFinite(body.volume) ||
-      body.volume < 0 ||
-      body.volume > 1)
+    'autoHide' in value &&
+    value.autoHide !== null &&
+    value.autoHide !== undefined &&
+    typeof value.autoHide !== 'boolean'
+  ) {
+    return false;
+  }
+  if (
+    'hideDelay' in value &&
+    value.hideDelay !== null &&
+    value.hideDelay !== undefined &&
+    !isTimerControlHideDelay(value.hideDelay)
   ) {
     return false;
   }
   return true;
+}
+
+function isSettingsPatch(value: unknown): value is {
+  language?: SupportedLang | null;
+  volume?: number | null;
+  timerControl?: NullableTimerControlSettingsPatch | null;
+} {
+  if (!isPlainObject(value)) {
+    return false;
+  }
+  if (
+    'language' in value &&
+    value.language !== null &&
+    value.language !== undefined &&
+    (typeof value.language !== 'string' || !isSupportedLang(value.language))
+  ) {
+    return false;
+  }
+  if (
+    'volume' in value &&
+    value.volume !== null &&
+    value.volume !== undefined &&
+    (typeof value.volume !== 'number' ||
+      !Number.isFinite(value.volume) ||
+      value.volume < 0 ||
+      value.volume > 1)
+  ) {
+    return false;
+  }
+  let timerControl: NullableTimerControlSettingsPatch | null | undefined;
+  if (
+    'timerControl' in value &&
+    value.timerControl !== null &&
+    value.timerControl !== undefined
+  ) {
+    if (!isValidTimerControlPatch(value.timerControl)) {
+      return false;
+    }
+    timerControl = value.timerControl;
+  }
+  const hasLanguageChange = value.language != null;
+  const hasVolumeChange = value.volume != null;
+  const hasTimerControlChange =
+    timerControl != null &&
+    (timerControl.layout != null ||
+      timerControl.autoHide != null ||
+      timerControl.hideDelay != null);
+  return hasLanguageChange || hasVolumeChange || hasTimerControlChange;
 }
 
 export const memberHandlers = [
@@ -66,12 +140,19 @@ export const memberHandlers = [
       );
     }
     const previous = getSettings(token);
+    const patchTimerControl = body.timerControl;
     const settings: GetMemberSettingsResponseType = {
       language: body.language ?? previous.language,
       volume:
         body.volume == null
           ? previous.volume
           : Math.round(body.volume * 10) / 10,
+      timerControl: {
+        layout: patchTimerControl?.layout ?? previous.timerControl.layout,
+        autoHide: patchTimerControl?.autoHide ?? previous.timerControl.autoHide,
+        hideDelay:
+          patchTimerControl?.hideDelay ?? previous.timerControl.hideDelay,
+      },
     };
     MEMBER_SETTINGS.set(token, settings);
     return HttpResponse.json(settings);
