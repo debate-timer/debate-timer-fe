@@ -6,7 +6,7 @@
 
 한국어 UI와 정책 문서에서 Dock의 표기는 **`도크`**로 통일함.
 
-**지식 상태:** `CLASSIC` 레이아웃의 동작은 현재 코드에서 확인한 사실이자 공존 유지 대상으로 승인된 정책임. `DOCK` 레이아웃, 도크 자동 숨김, 답변 시간 팝오버, 작전 시간 모달, 공용 툴팁은 2026-12-02 사용자 결정과 Notion 기획 문서를 근거로 한 **확정 정책 · 목표**이며 아직 코드에 반영되지 않았음. 상태의 효력은 [위키 유지보수 기준](../maintenance.md#지식의-상태와-근거)을 따름.
+**지식 상태:** `CLASSIC` 레이아웃은 현재 구현에서 확인한 사실이자 공존 유지 대상으로 승인된 정책임. 공용 `Tooltip` 추출과 `DebateFeatureIndicators` 적용은 구현 반영을 완료한 **확정 정책 · 구현에서 확인한 사실**임. `DOCK` 레이아웃, 도크 자동 숨김, 도크 버튼 툴팁 연결, 답변 시간 팝오버, 작전 시간 모달은 2026-12-02 사용자 결정과 Notion 기획 문서를 근거로 한 **확정 정책 · 목표**이며 아직 코드에 반영되지 않았음. 상태의 효력은 [위키 유지보수 기준](../maintenance.md#지식의-상태와-근거)을 따름.
 
 타이머 계산·완료·종료·단축키 규칙은 [타이머 진행](timer.md), 설정 저장·계정별 수명·모달 노출 조건은 [전역 설정](settings.md), 답변 시간 활성화·제한 시간 선택과 토론 메뉴는 [토론 메뉴와 진행 수명](debate-controls.md)이 소유함.
 
@@ -105,21 +105,22 @@
 
 ### 공용 툴팁 (`Tooltip`)
 
-**지식 상태:** 확정 정책 · 목표임.
+**지식 상태:** 확정 정책 · 구현에서 확인한 사실임(도크 버튼 연결은 `DOCK` 구현 PR 목표).
 
-- 기존 `DebateFeatureIndicators`의 어두운 툴팁을 공용 컴포넌트로 추출해 헤더 기능 상태 인디케이터와 도크 버튼이 함께 사용함.
+- 기존 `DebateFeatureIndicators`의 어두운 툴팁을 `src/components/Tooltip/`으로 추출해 헤더 기능 상태 인디케이터에 적용했고, 이후 도크 버튼이 함께 사용함.
 - 마우스 호버(`pointerType === 'mouse'`), 키보드 `focus-visible` 및 `Escape` 닫기, 터치 롱프레스(`pointerType === 'touch'`, 450ms 판정)를 모두 지원함.
 - 터치 롱프레스로 열린 툴팁은 손을 뗀 뒤 **2초간 유지 후 자동 닫힘**으로 동작하며, 그전에 바깥 터치·다른 요소 롱프레스·스크롤·`Escape` 입력이 발생하면 즉시 닫힘. 롱프레스 직후 손을 뗄 때 의도치 않은 버튼 클릭이 실행되지 않도록 클릭을 억제함.
 - 입력 경로 분기·접근성·테스트 일반 규칙은 [React·UI 컨벤션](../../conventions/react-and-ui.md)과 [테스트·Storybook 컨벤션](../../conventions/testing-and-storybook.md)을 따름.
+- 구현 근거: [Tooltip](../../../src/components/Tooltip/Tooltip.tsx), [DebateFeatureIndicators](../../../src/page/TimerPage/components/DebateFeatureIndicators.tsx).
 
 ## 현재 구현과 목표의 차이
 
-**구현에서 확인한 사실:** 현재 저장소는 `CLASSIC` 조작부만 구현되어 있으며, `DOCK`과 관련 선행 기능은 아직 미구현 상태임.
+**구현에서 확인한 사실:** 현재 저장소는 `CLASSIC` 조작부와 선행 공용 `Tooltip`(`DebateFeatureIndicators` 적용 포함)이 구현되어 있으며, 전역 설정 확장과 `DOCK` 관련 조작부는 아직 미구현 상태임.
 
 | 영역 | 현재 확인한 사실 | 목표와의 차이 및 분리 단위 |
 | --- | --- | --- |
 | `CLASSIC` 레이아웃 | 일반·자유토론·피드백 타이머의 현행 UI로 동작 중임 | 현행 유지 대상임. `timerControlLayout === 'CLASSIC'` 분기로 보존함 |
-| 공용 `Tooltip` | `DebateFeatureIndicators` 내부에 CSS `group-hover` 전용 툴팁만 존재함 | `src/components/Tooltip/` 추출, 방향·뷰포트 보정, 터치 롱프레스·클릭 억제 구현 필요 (선행 PR) |
+| 공용 `Tooltip` | `src/components/Tooltip/`으로 공용 추출하고 `DebateFeatureIndicators`에 적용함(배치 보정·단축키 병기·마우스·터치 롱프레스·키보드 `Escape`·접근성 구현 완료) | 도크 및 차례 이동·종료 버튼 적용은 핵심 도크 구현 PR에서 연결함 |
 | 전역 설정 확장 | `language`·`volume`만 FE·BE에 존재함 | `timerControlLayout`·`isDockAutoHide`·`dockAutoHideDelaySeconds` 추가 필요 (FE·BE 선행 PR) |
 | `DOCK` 조작부·서브 타이머 | 미구현 상태임 | 일반·자유토론·피드백 도크, 답변 시간 팝오버, 작전 시간 모달, 자동 숨김 구현 필요 (핵심 PR) |
 | 기존 화면 터치 대응·온보딩 | `Table` 카드 호버 액션, 헤더 `title` 버튼, 기존 회원 온보딩 미정비 상태임 | 도크 개편 Outrange로 별도 후속 PR·온보딩 작업에 분리함 |

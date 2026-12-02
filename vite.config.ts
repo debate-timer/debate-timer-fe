@@ -77,6 +77,7 @@ const viteConfig = defineViteConfig(({ mode }) => {
 const NODE_TEST_FILES = [
   'src/apis/sockets/error.test.ts',
   'src/apis/sockets/util.test.ts',
+  'src/components/Tooltip/tooltipPosition.test.ts',
   'src/components/TranscriptDetail/transcriptFormatting.test.ts',
   'src/constants/patch_note.test.ts',
   'src/constants/urls.test.ts',
