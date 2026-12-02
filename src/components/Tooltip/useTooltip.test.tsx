@@ -474,6 +474,99 @@ describe('공용 툴팁 입력 상태 머신(useTooltip)', () => {
       fireEvent(trigger, openContextMenuEvent);
       expect(openContextMenuEvent.defaultPrevented).toBe(true);
     });
+
+    it('새 터치를 시작하면 이전 롱프레스의 클릭 억제 타이머와 플래그를 초기화한다', () => {
+      vi.useFakeTimers();
+      const onClick = vi.fn();
+      render(<TooltipHarness onClick={onClick} />);
+      const trigger = screen.getByRole('button', { name: '트리거' });
+
+      // 첫 번째 롱프레스 후 클릭 없이 손가락을 뗌 (억제 타이머 500ms 예약)
+      fireEvent.pointerDown(trigger, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 1,
+        clientX: 100,
+        clientY: 100,
+      });
+      act(() => {
+        vi.advanceTimersByTime(LONG_PRESS_DELAY_MS);
+      });
+      fireEvent.pointerUp(trigger, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 1,
+        clientX: 100,
+        clientY: 100,
+      });
+
+      // 40ms 뒤 두 번째 터치를 롱프레스하면 첫 타이머(잔여 460ms)가 두 번째 억제를 조기 해제하지 않아야 함
+      act(() => {
+        vi.advanceTimersByTime(40);
+      });
+      fireEvent.pointerDown(trigger, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 2,
+        clientX: 100,
+        clientY: 100,
+      });
+      act(() => {
+        vi.advanceTimersByTime(LONG_PRESS_DELAY_MS);
+      });
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      fireEvent.pointerUp(trigger, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 2,
+        clientX: 100,
+        clientY: 100,
+      });
+      fireEvent.click(trigger);
+
+      expect(onClick).toHaveBeenCalledTimes(0);
+
+      // 클릭 억제 윈도우가 지난 뒤 롱프레스 직후 짧은 탭을 시작하면 이전 억제 플래그에 막히지 않아야 함
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+      fireEvent.pointerDown(trigger, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 3,
+        clientX: 100,
+        clientY: 100,
+      });
+      act(() => {
+        vi.advanceTimersByTime(LONG_PRESS_DELAY_MS);
+      });
+      fireEvent.pointerUp(trigger, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 3,
+        clientX: 100,
+        clientY: 100,
+      });
+      fireEvent.pointerDown(trigger, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 4,
+        clientX: 100,
+        clientY: 100,
+      });
+      fireEvent.pointerUp(trigger, {
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 4,
+        clientX: 100,
+        clientY: 100,
+      });
+      fireEvent.click(trigger);
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('키보드 입력 경로', () => {
@@ -506,6 +599,40 @@ describe('공용 툴팁 입력 상태 머신(useTooltip)', () => {
       fireEvent.pointerDown(trigger, { pointerType: 'mouse' });
       fireEvent.focus(trigger);
 
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+
+    it('키보드 포커스로 열린 상태에서 마우스가 진입 후 이탈해도 포커스가 남아 있으면 유지되고 blur 시 닫힌다', () => {
+      render(<TooltipHarness />);
+      const trigger = screen.getByRole('button', { name: '트리거' });
+
+      fireEvent.keyDown(document, { key: 'Tab' });
+      fireEvent.focus(trigger);
+      expect(screen.getByRole('tooltip')).toBeInTheDocument();
+
+      fireEvent.pointerEnter(trigger, { pointerType: 'mouse' });
+      expect(screen.getByRole('tooltip')).toBeInTheDocument();
+
+      fireEvent.pointerLeave(trigger, { pointerType: 'mouse' });
+      expect(screen.getByRole('tooltip')).toBeInTheDocument();
+
+      fireEvent.blur(trigger);
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+
+    it('마우스 호버 중 키보드 포커스가 들어온 뒤 blur되어도 마우스 호버가 유지 중이면 열려 있고 이탈 시 닫힌다', () => {
+      render(<TooltipHarness />);
+      const trigger = screen.getByRole('button', { name: '트리거' });
+
+      fireEvent.pointerEnter(trigger, { pointerType: 'mouse' });
+      fireEvent.keyDown(document, { key: 'Tab' });
+      fireEvent.focus(trigger);
+      expect(screen.getByRole('tooltip')).toBeInTheDocument();
+
+      fireEvent.blur(trigger);
+      expect(screen.getByRole('tooltip')).toBeInTheDocument();
+
+      fireEvent.pointerLeave(trigger, { pointerType: 'mouse' });
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     });
   });

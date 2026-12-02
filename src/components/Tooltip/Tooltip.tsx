@@ -45,17 +45,29 @@ const TOOLTIP_SURFACE_CLASS =
 const DISABLED_WRAPPER_CLASS =
   'inline-flex cursor-not-allowed select-none touch-manipulation';
 
-function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
+function attachRef<T>(
+  ref: Ref<T> | undefined,
+  value: T,
+): (() => void) | undefined {
   if (!ref) {
-    return;
+    return undefined;
   }
 
   if (typeof ref === 'function') {
-    ref(value);
-    return;
+    const cleanup = ref(value);
+    if (typeof cleanup === 'function') {
+      return cleanup;
+    }
+
+    return () => {
+      ref(null);
+    };
   }
 
   ref.current = value;
+  return () => {
+    ref.current = null;
+  };
 }
 
 function composeEventHandler<E>(
@@ -117,8 +129,17 @@ export default function Tooltip(props: TooltipProps) {
 
   const setTriggerRef = useCallback(
     (node: HTMLElement | null) => {
+      if (!node) {
+        triggerRef.current = null;
+        return;
+      }
+
       triggerRef.current = node;
-      assignRef(childProps.ref, node);
+      const childCleanup = attachRef(childProps.ref, node);
+      return () => {
+        triggerRef.current = null;
+        childCleanup?.();
+      };
     },
     [childProps.ref, triggerRef],
   );

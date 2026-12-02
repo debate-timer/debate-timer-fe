@@ -90,6 +90,8 @@ export default function useTooltip(
   } | null>(null);
   const isLongPressTriggeredRef = useRef(false);
   const suppressNextClickRef = useRef(false);
+  const isKeyboardActiveRef = useRef(false);
+  const isMouseHoveredRef = useRef(false);
 
   const isOpen = openSource !== null && !disabled;
 
@@ -111,6 +113,7 @@ export default function useTooltip(
     clearLongPressTimer();
     clearAutoDismissTimer();
     isLongPressTriggeredRef.current = false;
+    isKeyboardActiveRef.current = false;
     setOpenSource(null);
   }, [clearAutoDismissTimer, clearLongPressTimer]);
 
@@ -124,6 +127,7 @@ export default function useTooltip(
 
   const handleDisabledResetEvent = useEffectEvent(() => {
     close();
+    isMouseHoveredRef.current = false;
     suppressNextClickRef.current = false;
     clearClickSuppressTimer();
   });
@@ -223,8 +227,9 @@ export default function useTooltip(
       return;
     }
 
+    isMouseHoveredRef.current = true;
     clearAutoDismissTimer();
-    setOpenSource('mouse');
+    setOpenSource((current) => (current === 'keyboard' ? current : 'mouse'));
   };
 
   const handlePointerLeave = (event: PointerEvent<HTMLElement>) => {
@@ -232,7 +237,14 @@ export default function useTooltip(
       return;
     }
 
-    setOpenSource((current) => (current === 'mouse' ? null : current));
+    isMouseHoveredRef.current = false;
+    setOpenSource((current) => {
+      if (current !== 'mouse') {
+        return current;
+      }
+
+      return isKeyboardActiveRef.current ? 'keyboard' : null;
+    });
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLElement>) => {
@@ -246,6 +258,8 @@ export default function useTooltip(
 
     clearLongPressTimer();
     clearAutoDismissTimer();
+    clearClickSuppressTimer();
+    suppressNextClickRef.current = false;
     isLongPressTriggeredRef.current = false;
     touchOriginRef.current = {
       pointerId: event.pointerId,
@@ -353,12 +367,20 @@ export default function useTooltip(
       return;
     }
 
+    isKeyboardActiveRef.current = true;
     clearAutoDismissTimer();
     setOpenSource('keyboard');
   };
 
   const handleBlur = () => {
-    setOpenSource((current) => (current === 'keyboard' ? null : current));
+    isKeyboardActiveRef.current = false;
+    setOpenSource((current) => {
+      if (current !== 'keyboard') {
+        return current;
+      }
+
+      return isMouseHoveredRef.current ? 'mouse' : null;
+    });
   };
 
   return {

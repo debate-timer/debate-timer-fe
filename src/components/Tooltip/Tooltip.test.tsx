@@ -727,5 +727,62 @@ describe('공용 Tooltip 컴포넌트', () => {
       });
       expect(callbackRef).toHaveBeenCalledWith(callbackButton);
     });
+
+    it('자식 콜백 ref가 반환한 정리 함수와 객체 ref 정리를 언마운트·교체 시 실행한다', () => {
+      const cleanupA = vi.fn();
+      const cleanupB = vi.fn();
+      const callbackRefA = vi.fn(() => cleanupA);
+      const callbackRefB = vi.fn(() => cleanupB);
+      const nullArgCallbackRef = vi.fn();
+      const objectRef = createRef<HTMLButtonElement>();
+
+      const { rerender, unmount } = render(
+        <Tooltip content="안내">
+          <button ref={callbackRefA} type="button">
+            정리 함수 버튼
+          </button>
+        </Tooltip>,
+      );
+
+      expect(callbackRefA).toHaveBeenCalledTimes(1);
+      expect(cleanupA).not.toHaveBeenCalled();
+
+      rerender(
+        <Tooltip content="안내">
+          <button ref={callbackRefB} type="button">
+            정리 함수 버튼
+          </button>
+        </Tooltip>,
+      );
+
+      expect(cleanupA).toHaveBeenCalledTimes(1);
+      expect(callbackRefA).toHaveBeenCalledTimes(1);
+      expect(callbackRefB).toHaveBeenCalledTimes(1);
+
+      rerender(
+        <Tooltip content="안내">
+          <button ref={nullArgCallbackRef} type="button">
+            정리 함수 버튼
+          </button>
+        </Tooltip>,
+      );
+
+      expect(cleanupB).toHaveBeenCalledTimes(1);
+
+      rerender(
+        <Tooltip content="안내">
+          <button ref={objectRef} type="button">
+            정리 함수 버튼
+          </button>
+        </Tooltip>,
+      );
+
+      expect(nullArgCallbackRef).toHaveBeenLastCalledWith(null);
+      expect(objectRef.current).toBeInstanceOf(HTMLButtonElement);
+
+      unmount();
+
+      expect(objectRef.current).toBeNull();
+    });
   });
 });
