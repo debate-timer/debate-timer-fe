@@ -81,7 +81,7 @@ ID를 붙여 `request<GetChairmanTokenResponseType>('GET', endpoint, null, null)
 
 ## 회원 설정과 공개 투표
 
-회원 설정은 `GET/PATCH /api/member/settings`를 사용함. `getMemberSettings()`·`patchMemberSettings()`가 기존 HTTP 경계를 재사용하며, 응답은 `language: 'ko' | 'en' | null`·`volume: number`임. 부분 수정은 최소 한 필드에 `null`이 아닌 유효한 변경값이 필요함. 생략과 명시적 `null`은 해당 필드의 기존 값 유지이며 API는 전달받은 `null`을 그대로 전송함. 빈 객체·모든 필드가 생략 또는 `null`인 요청은 유효한 수정이 아님. 음량의 범위 검사·소수 1자리 반올림은 서버가 수행하며 FE API는 정규화된 최종 응답을 반환함. 정책 근거는 [설정 결정 기록](../wiki/decisions/settings.md#settings-dec-002--회원-설정-patch의-null-의미)을 따름.
+회원 설정은 `GET/PATCH /api/member/settings`를 사용함. `getMemberSettings()`·`patchMemberSettings()`가 기존 HTTP 경계를 재사용하며, 응답은 `language: 'ko' | 'en' | null`·`volume: number`·`timerControl: { layout: 'CLASSIC' | 'DOCK'; autoHide: boolean; hideDelay: 1 | 2 | 3 | 4 | 5 }`임. 부분 수정은 최상위 필드(`language`, `volume`, `timerControl`)뿐 아니라 `timerControl` 중첩 객체의 하위 필드(`layout`, `autoHide`, `hideDelay`)에서도 생략과 명시적 `null`을 해당 필드의 기존 값 유지로 처리하며, API는 전달받은 `null`을 그대로 전송함. 최소 한 필드에 `null`이 아닌 유효한 변경값이 필요하며 빈 객체·최상위 전부 `null`/생략·`{ timerControl: {} }`·`{ timerControl: { layout: null, autoHide: null, hideDelay: null } }`처럼 유효한 non-null 변경값이 하나도 없는 요청이나 `layout`·`autoHide`·`hideDelay` 범위·타입 위반은 유효한 수정이 아니며 MSW에서도 400으로 거절함. 음량의 범위 검사·소수 1자리 반올림은 서버가 수행하며 FE API는 정규화된 최종 응답을 반환함. 정책 근거는 [설정 결정 기록](../wiki/decisions/settings.md#settings-dec-002--회원-설정-patch의-null-의미)을 따름.
 
 설정 API는 호출 시점에 로그인 계정을 확인하고 `expectedMemberId`로 HTTP 요청·재시도·응답까지 결속함. 훅의 진입 검사와 캐시 키 분리만으로 전송 계정의 일치를 보장하지 않음. 계정 변경에 따른 취소는 호출자에게 취소 오류로 전달하고 서버 오류로 변환하지 않음.
 
@@ -93,7 +93,7 @@ ID를 붙여 `request<GetChairmanTokenResponseType>('GET', endpoint, null, null)
 
 공개 `GET /api/polls/{pollId}/votes`의 서버 응답 타입 `GetVoterPollInfoResponseType`은 `tableInfo: { id: number; name: string; agenda: string | null }`를 포함함. 최상위 `id`는 투표 ID이며 `tableInfo.id`는 시간표 ID임. `getVoterPollInfo()`는 응답의 `agenda`가 `null`이면 빈 문자열로 변환해 반환하며 조회 훅도 이 반환 타입을 추론함. 공개 응답에는 `voterNames`가 없고 사회자 조회의 이름 목록은 유지함. FE는 숫자 투표 ID를 인코딩해 URL 문자열로 전송하며 기존 `['VoterPoll', pollId]` 키를 유지함.
 
-회원 설정 MSW 핸들러는 모의 인증 토큰별로 저장 상태를 분리하며 `resetMemberSettings()`로 초기화함. 토큰 문자열은 개발·테스트용 계정 구분자임. 실제 서버의 토큰 검증·계정 저장 구현을 모방하는 계약은 아님. `setup.ts`가 각 테스트 뒤 상태를 초기화하고, 공개 투표의 진행·종료·빈 정보·오류는 테스트별 핸들러로 검증함.
+회원 설정 MSW 핸들러는 모의 인증 토큰별로 저장 상태를 분리하며 초기 기본값은 `{ language: null, volume: 0.5, timerControl: { layout: 'DOCK', autoHide: false, hideDelay: 3 } }`이고 `resetMemberSettings()`로 초기화함. 토큰 문자열은 개발·테스트용 계정 구분자임. 실제 서버의 토큰 검증·계정 저장 구현을 모방하는 계약은 아님. `setup.ts`가 각 테스트 뒤 상태를 초기화하고, 공개 투표의 진행·종료·빈 정보·오류는 테스트별 핸들러로 검증함.
 
 ## Repository와 MSW
 
@@ -124,7 +124,7 @@ API 실패의 사용자 복구와 Sentry 수집은 [오류와 관측](errors-obs
 
 ## MP-02 저장 수명
 
-공용 설정 계층이 500ms 대기·조작 완료 저장·직렬 PATCH를 소유함. 직접 변경한 필드만 저장하고 실패한 변경은 다음 직접 변경 때 최신값과 합쳐 다시 저장함. 자동 반복 재시도는 하지 않음. 일반 로그아웃 직전에는 진행 중·미저장 필드를 합쳐 도메인 API로 즉시 발행하고 응답을 기다리지 않음. 이 발행은 직렬 큐를 기다리지 않으므로 최종 저장·서버 완료 순서를 보장하지 않으며 계정 결속 검사는 유지함. 설정 상태 UI·재시도 버튼·설정으로 인한 beforeunload 차단은 제공하지 않음. 인증 revision을 내부 요청 메타데이터로 함께 확인해 A→B→A의 이전 응답도 배제함. 브라우저 키는 guest-settings-language·timer-volume이며 회원 설정을 복제하지 않음.
+공용 설정 계층이 500ms 대기·조작 완료 저장·직렬 PATCH를 소유함. 직접 변경한 필드만 저장하고 중첩 `timerControl` 변경도 500ms 대기·직렬 PATCH·실패 보존·로그아웃 직전 발행에서 깊은 병합으로 유실 없이 합쳐지며, 실패한 변경은 다음 직접 변경 때 최신값과 합쳐 다시 저장함. 자동 반복 재시도는 하지 않음. 일반 로그아웃 직전에는 진행 중·미저장 필드를 합쳐 도메인 API로 즉시 발행하고 응답을 기다리지 않음. 이 발행은 직렬 큐를 기다리지 않으므로 최종 저장·서버 완료 순서를 보장하지 않으며 계정 결속 검사는 유지함. 설정 상태 UI·재시도 버튼·설정으로 인한 beforeunload 차단은 제공하지 않음. 인증 revision을 내부 요청 메타데이터로 함께 확인해 A→B→A의 이전 응답도 배제함. 비회원 브라우저 저장소 키는 `guest-settings-language`·`timer-volume`·`guest-settings-timer-control-layout`·`guest-settings-timer-control-auto-hide`·`guest-settings-timer-control-hide-delay`이며 직접 변경한 키만 저장하고 회원 설정을 복제하지 않음.
 
 ## MP-03 초안과 계정 결속
 

@@ -128,6 +128,18 @@ describe('설정 모달', () => {
     renderSettings(path);
     expect(screen.getByRole('button', { name: '설정' })).toBeInTheDocument();
   });
+  it('언어 선택과 음량 슬라이더만 표시되고 타이머 조작부·도크 설정은 노출하지 않는다', async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    await user.click(screen.getByRole('button', { name: '설정' }));
+
+    expect(
+      screen.getByRole('button', { name: /언어 선택/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('slider', { name: '음량' })).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByText(/도크|자동 숨김|조작부/)).not.toBeInTheDocument();
+  });
 });
 
 it('조회·저장 실패에도 설정 상태와 재시도 버튼을 표시하지 않는다', async () => {
@@ -172,7 +184,11 @@ it.each([false, true])(
       http.patch(`${ApiUrl.member}/settings`, async ({ request }) => {
         bodies.push(await request.json());
         await blocked;
-        return HttpResponse.json({ language: null, volume: 0.9 });
+        return HttpResponse.json({
+          language: null,
+          volume: 0.9,
+          timerControl: { layout: 'DOCK', autoHide: false, hideDelay: 3 },
+        });
       }),
     );
     const onLogout = isDelegated

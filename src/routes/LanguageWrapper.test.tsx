@@ -67,7 +67,11 @@ describe('설정 언어와 URL', () => {
     setMemberId(1);
     server.use(
       http.get(`${ApiUrl.member}/settings`, () =>
-        HttpResponse.json({ language: 'en', volume: 0.8 }),
+        HttpResponse.json({
+          language: 'en',
+          volume: 0.8,
+          timerControl: { layout: 'DOCK', autoHide: false, hideDelay: 3 },
+        }),
       ),
     );
     start('/ko/home?q=1#section');
