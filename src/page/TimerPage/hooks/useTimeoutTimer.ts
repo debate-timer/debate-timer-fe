@@ -77,9 +77,13 @@ export default function useTimeoutTimer(
       intervalRef.current = null;
     }
 
-    targetTimeRef.current = null;
+    if (targetTimeRef.current !== null) {
+      syncTimer(getRemainingSeconds(targetTimeRef.current));
+      targetTimeRef.current = null;
+    }
+
     setIsRunning(false);
-  }, []);
+  }, [syncTimer]);
 
   const startTimer = useCallback(() => {
     if (intervalRef.current !== null || timerRef.current <= 0) {
@@ -121,18 +125,18 @@ export default function useTimeoutTimer(
       }
 
       if (intervalRef.current !== null && targetTimeRef.current !== null) {
-        const currentRemaining = getRemainingSeconds(targetTimeRef.current);
-        const nextRemaining = Math.max(0, currentRemaining + deltaSeconds);
+        const nextTargetTime =
+          targetTimeRef.current + deltaSeconds * MS_PER_SECOND;
 
-        if (nextRemaining <= 0) {
+        if (nextTargetTime <= Date.now()) {
           pauseTimer();
           syncTimer(0);
           return;
         }
 
-        // 실행 중 시간 변경 시 다음 틱이 이전 목표 시각으로 되돌리지 않도록 목표 시각을 함께 재계산
-        targetTimeRef.current = Date.now() + nextRemaining * MS_PER_SECOND;
-        syncTimer(nextRemaining);
+        // 실행 중 시간 변경 시 소수 초 오차가 누적되지 않도록 기존 목표 시각에서 직접 가감
+        targetTimeRef.current = nextTargetTime;
+        syncTimer(getRemainingSeconds(nextTargetTime));
         return;
       }
 

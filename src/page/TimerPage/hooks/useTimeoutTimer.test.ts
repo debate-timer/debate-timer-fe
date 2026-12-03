@@ -185,6 +185,96 @@ describe('작전 시간 타이머 훅', () => {
     expect(result.current.timer).toBe(0);
   });
 
+  it('인터벌 틱이 지연된 상태에서 일시정지하면 실제 남은 시간으로 동기화되고 재개 시 지연 시간이 다시 더해지지 않는다', () => {
+    const { result } = renderHook(() =>
+      useTimeoutTimer({ initialSeconds: 10 }),
+    );
+
+    act(() => {
+      result.current.startTimer();
+    });
+    expect(result.current.timer).toBe(10);
+    expect(result.current.isRunning).toBe(true);
+
+    // 인터벌 틱 없이 시스템 시각만 3.5초 경과한 상태(실제 남은 시간 6.5초 -> 표시 7초)
+    vi.setSystemTime(new Date('2026-12-03T12:00:03.500Z'));
+
+    act(() => {
+      result.current.pauseTimer();
+    });
+    expect(result.current.isRunning).toBe(false);
+    expect(result.current.timer).toBe(7);
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(result.current.timer).toBe(7);
+
+    act(() => {
+      result.current.startTimer();
+    });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.timer).toBe(6);
+    expect(result.current.isRunning).toBe(true);
+  });
+
+  it('실행 중 소수 초 시점에 시간을 조정해도 오차가 누적되지 않고 조정된 목표 시각이 현재 이하이면 0초로 정지한다', () => {
+    const baselineTimers = vi.getTimerCount();
+    const { result } = renderHook(() =>
+      useTimeoutTimer({ initialSeconds: 60 }),
+    );
+
+    act(() => {
+      result.current.startTimer();
+    });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.timer).toBe(60);
+
+    // 0.5초 경과 시점에 +30초 조정 시 목표 시각은 90.5초가 아니라 90초여야 한다
+    act(() => {
+      result.current.adjustTime(30);
+    });
+    expect(result.current.timer).toBe(90);
+    expect(result.current.isRunning).toBe(true);
+
+    // 0.5초 더 경과하면(총 1초) 남은 시간은 89초가 된다
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.timer).toBe(89);
+
+    // 89초 더 경과하면(총 90초) 정확히 0초로 정지한다
+    act(() => {
+      vi.advanceTimersByTime(89000);
+    });
+    expect(result.current.timer).toBe(0);
+    expect(result.current.isRunning).toBe(false);
+    expect(vi.getTimerCount()).toBe(baselineTimers);
+
+    // 실행 중 소수 초 시점에 차감해 조정된 목표 시각이 현재 시각 이하가 되면 즉시 0초로 정지한다
+    act(() => {
+      result.current.resetTimer(10);
+    });
+    act(() => {
+      result.current.startTimer();
+    });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.timer).toBe(10);
+
+    act(() => {
+      result.current.adjustTime(-9.5);
+    });
+    expect(result.current.timer).toBe(0);
+    expect(result.current.isRunning).toBe(false);
+    expect(vi.getTimerCount()).toBe(baselineTimers);
+  });
+
   it('resetTimer 호출 시 정지 후 0초(또는 지정값)로 초기화되고 pauseRevision 증가 시 실행 중인 타이머가 일시정지된다', () => {
     const { result, rerender } = renderHook(
       (props: UseTimeoutTimerOptions) => useTimeoutTimer(props),
