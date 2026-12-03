@@ -6,6 +6,7 @@ import {
   render,
   screen,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { resetTooltipCoordinator } from '../../../components/Tooltip/tooltipCoordinator';
 import {
   LONG_PRESS_DELAY_MS,
@@ -46,21 +47,29 @@ describe('TimerTurnNavigateButtons', () => {
     );
 
     const view = render(renderElement(index));
+    const user = userEvent.setup({
+      advanceTimers: vi.advanceTimersByTime,
+    });
 
     return {
       goToOtherItem,
       openDoneModal,
       onEvent,
+      user,
       moveTo: (nextIndex: number) => view.rerender(renderElement(nextIndex)),
     };
   };
 
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.stubGlobal('jest', {
+      advanceTimersByTime: vi.advanceTimersByTime.bind(vi),
+    });
   });
 
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
     vi.useRealTimers();
     resetTooltipCoordinator();
   });
@@ -96,8 +105,11 @@ describe('TimerTurnNavigateButtons', () => {
     expect(screen.getByText('중앙 타이머 본문')).toBeInTheDocument();
   });
 
-  it('중간 차례에서는 이전 차례와 다음 차례 아이콘 버튼을 모두 표시하고 클릭 시 각각 BEFORE·NEXT 이벤트를 발행한다', () => {
-    const { goToOtherItem, onEvent } = setup({ index: 1, totalRounds: 3 });
+  it('중간 차례에서는 이전 차례와 다음 차례 아이콘 버튼을 모두 표시하고 클릭 시 각각 BEFORE·NEXT 이벤트를 발행한다', async () => {
+    const { goToOtherItem, onEvent, user } = setup({
+      index: 1,
+      totalRounds: 3,
+    });
 
     const prevButton = screen.getByRole('button', { name: '이전 차례' });
     const nextButton = screen.getByRole('button', { name: '다음 차례' });
@@ -105,7 +117,7 @@ describe('TimerTurnNavigateButtons', () => {
     expect(prevButton).toHaveAttribute('type', 'button');
     expect(nextButton).toHaveAttribute('type', 'button');
 
-    fireEvent.click(prevButton);
+    await user.click(prevButton);
     expect(onEvent).toHaveBeenCalledTimes(1);
     expect(onEvent).toHaveBeenLastCalledWith(expect.any(Function), 'BEFORE');
     expect(goToOtherItem).toHaveBeenCalledWith(true);
@@ -114,14 +126,17 @@ describe('TimerTurnNavigateButtons', () => {
       vi.advanceTimersByTime(ROUND_CONTROL_COOLDOWN_MS);
     });
 
-    fireEvent.click(nextButton);
+    await user.click(nextButton);
     expect(onEvent).toHaveBeenCalledTimes(2);
     expect(onEvent).toHaveBeenLastCalledWith(expect.any(Function), 'NEXT');
     expect(goToOtherItem).toHaveBeenCalledWith(false);
   });
 
-  it('마지막 차례(index=totalRounds-1)에서는 다음 차례 자리에 토론 종료 아이콘 버튼을 표시하고 클릭 시 FINISHED 이벤트를 발행한다', () => {
-    const { openDoneModal, onEvent } = setup({ index: 2, totalRounds: 3 });
+  it('마지막 차례(index=totalRounds-1)에서는 다음 차례 자리에 토론 종료 아이콘 버튼을 표시하고 클릭 시 FINISHED 이벤트를 발행한다', async () => {
+    const { openDoneModal, onEvent, user } = setup({
+      index: 2,
+      totalRounds: 3,
+    });
 
     const leftSlot = screen.getByTestId('turn-nav-left-slot');
     const rightSlot = screen.getByTestId('turn-nav-right-slot');
@@ -136,14 +151,17 @@ describe('TimerTurnNavigateButtons', () => {
     const finishButton = screen.getByRole('button', { name: '토론 종료' });
     expect(rightSlot).toContainElement(finishButton);
 
-    fireEvent.click(finishButton);
+    await user.click(finishButton);
     expect(onEvent).toHaveBeenCalledTimes(1);
     expect(onEvent).toHaveBeenCalledWith(expect.any(Function), 'FINISHED');
     expect(openDoneModal).toHaveBeenCalledTimes(1);
   });
 
-  it('타임박스가 1개뿐인 경우(index=0, totalRounds=1) 이전 차례는 숨기고 우측에 즉시 토론 종료 버튼을 표시한다', () => {
-    const { openDoneModal, onEvent } = setup({ index: 0, totalRounds: 1 });
+  it('타임박스가 1개뿐인 경우(index=0, totalRounds=1) 이전 차례는 숨기고 우측에 즉시 토론 종료 버튼을 표시한다', async () => {
+    const { openDoneModal, onEvent, user } = setup({
+      index: 0,
+      totalRounds: 1,
+    });
 
     const leftSlot = screen.getByTestId('turn-nav-left-slot');
     const rightSlot = screen.getByTestId('turn-nav-right-slot');
@@ -159,26 +177,26 @@ describe('TimerTurnNavigateButtons', () => {
     const finishButton = screen.getByRole('button', { name: '토론 종료' });
     expect(rightSlot).toContainElement(finishButton);
 
-    fireEvent.click(finishButton);
+    await user.click(finishButton);
     expect(onEvent).toHaveBeenCalledTimes(1);
     expect(onEvent).toHaveBeenCalledWith(expect.any(Function), 'FINISHED');
     expect(openDoneModal).toHaveBeenCalledTimes(1);
   });
 
-  it('마지막 직전 차례에서 다음 차례를 더블클릭해도 500ms 쿨다운 동안 같은 자리의 토론 종료가 실행되지 않으며 500ms 경과 후에는 실행된다', () => {
-    const { goToOtherItem, openDoneModal, onEvent, moveTo } = setup({
+  it('마지막 직전 차례에서 다음 차례를 더블클릭해도 500ms 쿨다운 동안 같은 자리의 토론 종료가 실행되지 않으며 500ms 경과 후에는 실행된다', async () => {
+    const { goToOtherItem, openDoneModal, onEvent, moveTo, user } = setup({
       index: 1,
       totalRounds: 3,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: '다음 차례' }));
+    await user.click(screen.getByRole('button', { name: '다음 차례' }));
     expect(onEvent).toHaveBeenCalledTimes(1);
     expect(onEvent).toHaveBeenLastCalledWith(expect.any(Function), 'NEXT');
     expect(goToOtherItem).toHaveBeenCalledWith(false);
 
     moveTo(2);
     const finishButton = screen.getByRole('button', { name: '토론 종료' });
-    fireEvent.click(finishButton);
+    await user.click(finishButton);
 
     expect(onEvent).toHaveBeenCalledTimes(1);
     expect(onEvent).not.toHaveBeenCalledWith(expect.any(Function), 'FINISHED');
@@ -187,14 +205,14 @@ describe('TimerTurnNavigateButtons', () => {
     act(() => {
       vi.advanceTimersByTime(ROUND_CONTROL_COOLDOWN_MS - 1);
     });
-    fireEvent.click(finishButton);
+    await user.click(finishButton);
     expect(onEvent).toHaveBeenCalledTimes(1);
     expect(openDoneModal).not.toHaveBeenCalled();
 
     act(() => {
       vi.advanceTimersByTime(1);
     });
-    fireEvent.click(finishButton);
+    await user.click(finishButton);
     expect(onEvent).toHaveBeenCalledTimes(2);
     expect(onEvent).toHaveBeenLastCalledWith(expect.any(Function), 'FINISHED');
     expect(openDoneModal).toHaveBeenCalledTimes(1);
