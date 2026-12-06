@@ -192,4 +192,39 @@ describe('AudienceSharePage 통합 - 청중이 사회자보다 먼저 입장', (
     expect(screen.getByText(ABSENT_MESSAGE)).toBeInTheDocument();
     expect(screen.getByTestId('timer-value')).toBeInTheDocument();
   });
+
+  it('사회자가 SYNC로 알려 준 수정된 발언 시간으로 진행률을 표시한다', async () => {
+    const { rerenderPage } = renderPage();
+    // 테이블 조회(MSW) 응답을 기다린다
+    await advance(100);
+
+    // 청중이 불러온 시간표는 180초지만, 사회자가 60초로 수정한 뒤 다시 들어온 상황
+    const receivedAt = Date.now();
+    setSocketState({
+      latestMessage: {
+        eventType: 'SYNC',
+        data: {
+          timerType: 'NORMAL',
+          sequence: 0,
+          remainingTime: 30,
+          isRunning: false,
+          time: 60,
+        },
+        version: 1,
+      },
+      latestMessageReceivedAt: receivedAt,
+      lastReceivedAt: receivedAt,
+    });
+    rerenderPage();
+    await advance(0);
+
+    expect(screen.getByTestId('timer-value')).toHaveAttribute(
+      'aria-label',
+      '00 : 30',
+    );
+    expect(screen.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '50',
+    );
+  });
 });

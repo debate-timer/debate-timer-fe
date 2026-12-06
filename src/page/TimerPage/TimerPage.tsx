@@ -327,8 +327,10 @@ function TimerPageSession() {
             : isConsTimerRunning,
       prosTotalTime: caughtUpProsTimes.totalTimer,
       consTotalTime: caughtUpConsTimes.totalTimer,
+      timeBox: data?.table[index],
     });
   }, [
+    data,
     index,
     isConsTimerRunning,
     isNormalTimerRunning,
