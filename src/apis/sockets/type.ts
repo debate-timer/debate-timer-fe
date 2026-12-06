@@ -57,6 +57,21 @@ export interface TimerDataPayload {
    * - 자유토론 `SYNC` 이벤트에서는 필수
    */
   consRemainingTime?: number | null;
+
+  /** 현재 일반 타임박스의 발언 시간 (초 단위)
+   * - 청중이 처음 불러온 뒤 사회자가 시간표를 수정했을 수 있어 `SYNC` 이벤트에 담음
+   */
+  time?: number | null;
+
+  /** 현재 자유토론 타임박스의 팀별 시간 (초 단위)
+   * - 청중이 처음 불러온 뒤 사회자가 시간표를 수정했을 수 있어 `SYNC` 이벤트에 담음
+   */
+  timePerTeam?: number | null;
+
+  /** 현재 자유토론 타임박스의 1회 발언 시간 (초 단위, 없으면 `null`)
+   * - 청중이 처음 불러온 뒤 사회자가 시간표를 수정했을 수 있어 `SYNC` 이벤트에 담음
+   */
+  timePerSpeaking?: number | null;
 }
 
 // 공통 메시지 구조

@@ -348,6 +348,44 @@ describe('소켓 메시지 여부 검증', () => {
         }),
       ).toBe(false);
     });
+
+    it('SYNC의 타임박스 시간 설정이 숫자이거나 없으면 통과한다', () => {
+      expect(
+        isSocketMessage({
+          eventType: 'SYNC',
+          data: {
+            timerType: 'TIME_BASED',
+            sequence: 0,
+            currentTeam: 'PROS',
+            remainingTime: 10,
+            isRunning: false,
+            prosRemainingTime: 40,
+            consRemainingTime: 50,
+            time: null,
+            timePerTeam: 300,
+            timePerSpeaking: null,
+          },
+        }),
+      ).toBe(true);
+    });
+
+    it.each(['time', 'timePerTeam', 'timePerSpeaking'])(
+      'SYNC의 %s가 숫자가 아니면 거부한다',
+      (field) => {
+        expect(
+          isSocketMessage({
+            eventType: 'SYNC',
+            data: {
+              timerType: 'NORMAL',
+              sequence: 1,
+              remainingTime: 10,
+              isRunning: true,
+              [field]: '180',
+            },
+          }),
+        ).toBe(false);
+      },
+    );
   });
 
   describe('version 검증', () => {
