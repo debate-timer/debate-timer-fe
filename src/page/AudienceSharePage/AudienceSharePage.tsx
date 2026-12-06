@@ -110,10 +110,15 @@ function AudienceShareSession() {
     isConnected: state.isSocketConnected,
   });
 
+  // 사회자가 SYNC로 알려 준 시간 설정을 덮어쓴 시간표로 화면을 그린다
+  const debateTableData =
+    debateTableQuery.data && state.table
+      ? { ...debateTableQuery.data, table: state.table }
+      : debateTableQuery.data;
   const viewState = resolveAudienceScreenState(
     state,
     {
-      data: debateTableQuery.data,
+      data: debateTableData,
       isLoading: debateTableQuery.isLoading,
       isError: debateTableQuery.isError,
     },

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import useAudienceSocket from '../../../hooks/sockets/useAudienceSocket';
 import {
   RecordingJoinPayload,
@@ -9,6 +9,11 @@ import { TimeBoxInfo } from '../../../types/type';
 import { isSocketError } from '../../../apis/sockets/error';
 import { getDisplayDataByEvent, AudienceDisplayData } from './EventInterpreter';
 import { getNetworkDelayMs } from './getNetworkDelayMs';
+import {
+  applySyncedTimeBoxes,
+  getSyncedTimeBox,
+  SyncedTimeBoxes,
+} from './syncedTimeBox';
 
 /**
  * 서버 연결 상태
@@ -73,6 +78,8 @@ export function useAudienceShareState(
   recordingJoin: RecordingJoinPayload | null;
   // 사회자가 공유 채널로 끝났다고 알린 녹음 세션 키
   closedRecordingSessionKeys: ReadonlySet<string>;
+  // 불러온 시간표에 사회자가 SYNC로 알려 준 시간 설정을 덮어쓴 시간표
+  table?: TimeBoxInfo[];
 } {
   const { enabled = true, table, handleAbort = false } = options;
   const {
@@ -102,6 +109,15 @@ export function useAudienceShareState(
     null,
   );
   const [syncedAt, setSyncedAt] = useState<number | null>(null);
+
+  // 청중은 시간표를 처음 한 번만 불러오므로, 사회자가 그 뒤에 수정한 시간 설정은 SYNC로 받아 덮어쓴다.
+  // 메시지 처리 중에 바로 쓰도록 ref에도 담아, 덮어쓴 시간표가 바뀌어도 같은 메시지를 다시 처리하지 않게 한다.
+  const syncedTimeBoxesRef = useRef<SyncedTimeBoxes>({});
+  const [syncedTimeBoxes, setSyncedTimeBoxes] = useState<SyncedTimeBoxes>({});
+  const syncedTable = useMemo(
+    () => applySyncedTimeBoxes(table, syncedTimeBoxes),
+    [table, syncedTimeBoxes],
+  );
 
   // 보여주던 화면이 있는 상태에서 재연결이 소진되면, 화면을 지우는 대신 새로고침을 안내한다
   const isConnectionLost = isRetryExhausted && displayData !== null;
@@ -178,8 +194,21 @@ export function useAudienceShareState(
     const { eventType, data } = latestMessage;
     if (!data) return;
 
+    const syncedTimeBox = eventType === 'SYNC' ? getSyncedTimeBox(data) : null;
+    if (syncedTimeBox) {
+      syncedTimeBoxesRef.current = {
+        ...syncedTimeBoxesRef.current,
+        [data.sequence]: syncedTimeBox,
+      };
+      setSyncedTimeBoxes(syncedTimeBoxesRef.current);
+    }
+    const currentTable = applySyncedTimeBoxes(
+      table,
+      syncedTimeBoxesRef.current,
+    );
+
     setDisplayData((previousDisplayData) =>
-      getDisplayDataByEvent(eventType, data, previousDisplayData, table),
+      getDisplayDataByEvent(eventType, data, previousDisplayData, currentTable),
     );
     setSyncedAt(
       latestMessageReceivedAt === null
@@ -288,6 +317,7 @@ export function useAudienceShareState(
       isSocketConnected: isConnected,
       recordingJoin,
       closedRecordingSessionKeys,
+      table: syncedTable,
     };
   }
 
@@ -302,5 +332,6 @@ export function useAudienceShareState(
     isSocketConnected: isConnected,
     recordingJoin,
     closedRecordingSessionKeys,
+    table: syncedTable,
   };
 }
