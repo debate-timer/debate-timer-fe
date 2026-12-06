@@ -273,6 +273,44 @@ describe('useAudienceShareState', () => {
     expect(result.current.table).toBe(normalTable);
   });
 
+  it('시간 설정이 없는 SYNC는 마지막으로 받은 시간 설정을 유지한다', () => {
+    setSocketState({
+      isConnected: true,
+      latestMessage: {
+        eventType: 'SYNC',
+        data: {
+          timerType: 'NORMAL',
+          sequence: 1,
+          remainingTime: 30,
+          isRunning: true,
+          time: 60,
+        },
+        version: 1,
+      },
+    });
+
+    const { result, rerender } = renderHook(() =>
+      useAudienceShareState(1, { table: normalTable }),
+    );
+
+    setSocketState({
+      isConnected: true,
+      latestMessage: {
+        eventType: 'SYNC',
+        data: {
+          timerType: 'NORMAL',
+          sequence: 1,
+          remainingTime: 25,
+          isRunning: true,
+        },
+        version: 2,
+      },
+    });
+    rerender();
+
+    expect(result.current.table?.[1]).toEqual({ ...normalTable[1], time: 60 });
+  });
+
   it('SYNC로 받은 시간 설정은 이후 RESET에도 쓴다', () => {
     setSocketState({
       isConnected: true,
