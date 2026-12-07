@@ -87,7 +87,7 @@ describe('AudienceTimeBasedTimerDisplay', () => {
     expect(screen.getByText('전체 시간')).toHaveClass(
       'md:h-[48px]',
       'md:w-[144px]',
-      'bg-default-black',
+      'bg-neutral-900',
       'md:text-[24px]',
     );
     expect(screen.getByText('현재 시간')).toHaveClass(

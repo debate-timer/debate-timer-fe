@@ -1076,6 +1076,50 @@ describe('AudienceSharePage', () => {
         getTimerBackgroundColors(),
       ]).toEqual([[bgColorMap.danger], [], [bgColorMap.warning]]);
     });
+
+    it('배경 컨테이너는 스크롤 시 배경이 끊기지 않도록 min-h-full을 사용하고 경고·위험·초과 배경에서 녹음 참여 래퍼의 가독성을 확보한다', async () => {
+      vi.useFakeTimers();
+      vi.stubGlobal(
+        'MediaRecorder',
+        Object.assign(class {}, { isTypeSupported: () => true }),
+      );
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        mediaDevices: { getUserMedia: vi.fn() },
+      });
+      try {
+        mockUseAudienceShareState.mockReturnValue({
+          ...runningTimeBasedState,
+          recordingJoin: { sessionKey: 'session-1', joinCode: 'join' },
+        });
+        const { rerenderPage } = renderPage('/live/123');
+        await advance(0);
+
+        const background = screen.getByTestId('audience-timer-background');
+        expect(background).toHaveClass('min-h-full');
+        expect(background).not.toHaveClass('h-full');
+        expect(getTimerBackgroundColors()).toEqual([bgColorMap.danger]);
+
+        const recordingWrapper = screen
+          .getByText('녹음 참여')
+          .closest('.shrink-0');
+        expect(recordingWrapper).toHaveClass('bg-white', 'text-neutral-900');
+
+        mockUseAudienceShareState.mockReturnValue({
+          ...runningTimeBasedState,
+          recordingJoin: null,
+        });
+        rerenderPage();
+        await advance(0);
+
+        expect(screen.queryByText('녹음 참여')).not.toBeInTheDocument();
+        expect(
+          background.querySelector('.bg-white.text-neutral-900'),
+        ).toBeNull();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
   });
 
   describe('사회자 연결 상태 안내', () => {
@@ -1240,6 +1284,123 @@ describe('AudienceSharePage', () => {
         'aria-label',
         '00 : 10',
       );
+    });
+
+    it('TIME_BASED 진행 중 사회자 연결이 끊기면 카운트다운을 멈추고 기본 배경으로 돌아온다', async () => {
+      vi.useFakeTimers();
+      mockUseAudienceShareState.mockReturnValue({
+        chairmanPresence: 'present',
+        connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
+        status: 'displaying',
+        syncedAt: null,
+        error: null,
+        displayData: timeBasedDisplayData,
+      });
+      const { rerenderPage } = renderPage('/live/123');
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      expect(screen.getByTestId('pros-current-timer')).toHaveAttribute(
+        'aria-label',
+        '00 : 08',
+      );
+      const connectedBackground = getTimerBackgroundColors();
+
+      mockUseAudienceShareState.mockReturnValue({
+        chairmanPresence: 'absent',
+        connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
+        status: 'displaying',
+        syncedAt: null,
+        error: null,
+        displayData: timeBasedDisplayData,
+      });
+      rerenderPage();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+
+      expect(screen.getByRole('status')).toHaveTextContent(ABSENT_MESSAGE);
+      expect(screen.getByTestId('pros-current-timer')).toHaveAttribute(
+        'aria-label',
+        '00 : 08',
+      );
+      expect([connectedBackground, getTimerBackgroundColors()]).toEqual([
+        [bgColorMap.danger],
+        [],
+      ]);
+    });
+
+    it('NORMAL 초과 배경 상태에서 사회자 연결이 끊기면 기본 배경과 기본 글자·아이콘 색으로 돌아온다', async () => {
+      vi.useFakeTimers();
+      const expiredNormalDisplayData = {
+        ...normalDisplayData,
+        singleTime: -1,
+      };
+      mockUseAudienceShareState.mockReturnValue({
+        chairmanPresence: 'present',
+        connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
+        status: 'displaying',
+        syncedAt: null,
+        error: null,
+        displayData: expiredNormalDisplayData,
+      });
+      const { rerenderPage } = renderPage('/live/123');
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByTestId('timer-value')).toHaveAttribute(
+        'aria-label',
+        '- 00 : 01',
+      );
+      expect(getTimerBackgroundColors()).toEqual([bgColorMap.expired]);
+      expect(screen.getByTestId('timer-value').parentElement).toHaveClass(
+        'text-white',
+      );
+
+      mockUseAudienceShareState.mockReturnValue({
+        chairmanPresence: 'absent',
+        connectionStatus: 'connected',
+        latestMessage: null,
+        latestMessageReceivedAt: null,
+        isSocketConnected: true,
+        recordingJoin: null,
+        closedRecordingSessionKeys: new Set<string>(),
+        status: 'displaying',
+        syncedAt: null,
+        error: null,
+        displayData: expiredNormalDisplayData,
+      });
+      rerenderPage();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      expect(screen.getByRole('status')).toHaveTextContent(ABSENT_MESSAGE);
+      expect(getTimerBackgroundColors()).toEqual([]);
+      expect(screen.getByTestId('timer-value').parentElement).not.toHaveClass(
+        'text-white',
+      );
+      expect(screen.getByTestId('debate-icon')).toHaveClass('text-stance-blue');
     });
   });
 

@@ -213,7 +213,7 @@ function AudienceShareSession() {
         const bg = getTimerStatusByTime(remainingTime, isNormalTimerRunning);
         return {
           content: (
-            <div className="flex h-full w-full [align-items:safe_center] items-center justify-center">
+            <div className="flex w-full flex-1 flex-col [align-items:safe_center] items-center justify-center">
               <AudienceNormalTimer
                 remainingTime={remainingTime}
                 totalTime={viewState.timeBox.time}
@@ -260,7 +260,7 @@ function AudienceShareSession() {
 
         return {
           content: (
-            <div className="flex h-full w-full [align-items:safe_center] items-center justify-center md:px-4 xl:px-12">
+            <div className="flex w-full flex-1 flex-col [align-items:safe_center] items-center justify-center md:px-4 xl:px-12">
               <AudienceTimeBasedTimer
                 prosTeamName={viewState.prosTeamName}
                 consTeamName={viewState.consTeamName}
@@ -316,7 +316,7 @@ function AudienceShareSession() {
       <DefaultLayout.ContentContainer noPadding>
         <div
           className={clsx(
-            'relative flex h-full w-full flex-col px-4 py-4 md:px-8',
+            'relative flex min-h-full w-full shrink-0 grow flex-col px-4 py-4 md:px-8',
             bgColorMap[bg],
           )}
           data-testid="audience-timer-background"
@@ -326,7 +326,7 @@ function AudienceShareSession() {
               <ChairmanStatusNotice variant="waiting" />
             </div>
           ) : null}
-          <div className="relative min-h-0 w-full flex-1">
+          <div className="relative flex w-full flex-1 flex-col">
             {content}
             {shouldShowAbsentNotice ? (
               <ChairmanStatusNotice variant="absent" />
@@ -339,7 +339,7 @@ function AudienceShareSession() {
             <div
               className={clsx(
                 'shrink-0',
-                bg === 'expired' && recorder.isAvailable
+                bg !== 'default' && recorder.isAvailable
                   ? 'mt-2 max-w-full self-center rounded-xl bg-white p-2 text-neutral-900'
                   : 'pt-2',
               )}

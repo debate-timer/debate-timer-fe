@@ -7,6 +7,20 @@ import AudienceStanceBadge from './AudienceStanceBadge';
 
 const DISPLAY_CLASS =
   'flex min-w-0 flex-1 flex-col items-center [justify-content:safe_center] justify-center rounded-[16px] border-2 px-4 py-4 md:h-full md:px-6 md:py-8 short:py-2';
+const TIMER_VALUE_BASE_CLASS =
+  'grid w-[5ch] grid-cols-[2ch_1ch_2ch] items-center justify-center gap-x-[0.33ch] leading-none font-bold tabular-nums md:leading-normal short:leading-none';
+const TEAM_HEADING_CLASS =
+  'w-full text-center text-[22px] font-bold break-keep md:text-[52px] xl:text-[68px] short:text-[22px]';
+const ONLY_TOTAL_TIMER_CLASS =
+  'mt-[24px] text-[length:min(11vw,64px)] md:mt-[64px] md:text-[70px] xl:text-[110px] short:mt-[8px] short:text-[length:min(22vh,96px)]';
+const TOTAL_BADGE_CLASS =
+  'sr-only md:not-sr-only md:mt-[36px] md:flex md:h-[48px] md:w-[144px] md:items-center md:justify-center md:rounded-[8px] md:text-[24px] md:whitespace-nowrap md:text-white short:sr-only';
+const SPEAKING_TOTAL_TIMER_CLASS =
+  'mt-[16px] text-[length:min(7.7vw,45px)] md:mt-[12px] md:text-[48px] lg:text-[56px] xl:text-[72px] short:mt-[8px] short:text-[length:min(14vh,45px)]';
+const CURRENT_BADGE_CLASS =
+  'sr-only md:not-sr-only md:mt-[28px] md:flex md:h-[64px] md:w-[200px] md:items-center md:justify-center md:rounded-[8px] md:text-[32px] md:whitespace-nowrap md:text-white short:sr-only';
+const SPEAKING_CURRENT_TIMER_CLASS =
+  'mt-[20px] text-[length:min(11vw,64px)] md:mt-[12px] md:text-[70px] lg:text-[80px] xl:text-[110px] short:mt-[18px] short:text-[length:min(20vh,64px)]';
 const CURRENT_TEAM_CLASS: Record<TimeBasedStance, string> = {
   PROS: 'border-stance-blue bg-stance-blue/5',
   CONS: 'border-stance-red bg-stance-red/5',
@@ -30,12 +44,8 @@ interface TimerValueProps {
   className?: string;
 }
 
-function TimerValue({
-  seconds,
-  testId,
-  isDisabled,
-  className,
-}: TimerValueProps) {
+function TimerValue(props: TimerValueProps) {
+  const { seconds, testId, isDisabled, className } = props;
   const normalizedSeconds = Math.max(0, seconds);
   const [minutes, remainingSeconds] =
     Formatting.formatSecondsToMMSS(normalizedSeconds).split(':');
@@ -43,7 +53,7 @@ function TimerValue({
   return (
     <span
       className={clsx(
-        'grid w-[5ch] grid-cols-[2ch_1ch_2ch] items-center justify-center gap-x-[0.33ch] leading-none font-bold tabular-nums md:leading-normal short:leading-none',
+        TIMER_VALUE_BASE_CLASS,
         isDisabled && 'text-neutral-700',
         className,
       )}
@@ -59,16 +69,19 @@ function TimerValue({
   );
 }
 
-export default function AudienceTimeBasedTimerDisplay({
-  team,
-  teamName,
-  timePerTeam,
-  timePerSpeaking,
-  totalRemainingTime,
-  currentSpeakingRemainingTime,
-  isCurrentTeam,
-  isRunning,
-}: AudienceTimeBasedTimerDisplayProps) {
+export default function AudienceTimeBasedTimerDisplay(
+  props: AudienceTimeBasedTimerDisplayProps,
+) {
+  const {
+    team,
+    teamName,
+    timePerTeam,
+    timePerSpeaking,
+    totalRemainingTime,
+    currentSpeakingRemainingTime,
+    isCurrentTeam,
+    isRunning,
+  } = props;
   const { t } = useTranslation();
   const teamId = team.toLowerCase();
   const teamLabel =
@@ -104,7 +117,7 @@ export default function AudienceTimeBasedTimerDisplay({
 
       <h1
         className={clsx(
-          'w-full text-center text-[22px] font-bold break-keep md:text-[52px] xl:text-[68px] short:text-[22px]',
+          TEAM_HEADING_CLASS,
           !isCurrentTeam && 'text-neutral-700',
         )}
       >
@@ -117,7 +130,7 @@ export default function AudienceTimeBasedTimerDisplay({
             seconds={totalRemainingTime}
             testId={`${teamId}-total-timer`}
             isDisabled={!isCurrentTeam}
-            className="mt-[24px] text-[length:min(11vw,64px)] md:mt-[64px] md:text-[70px] xl:text-[110px] short:mt-[8px] short:text-[length:min(22vh,96px)]"
+            className={ONLY_TOTAL_TIMER_CLASS}
           />
           <TimerProgressBar
             progress={progress}
@@ -131,8 +144,8 @@ export default function AudienceTimeBasedTimerDisplay({
           {/* 모바일(세로·가로)에서는 배지를 화면에서 숨기고 글자 크기 차이로 전체/현재 시간을 구분 */}
           <span
             className={clsx(
-              'sr-only md:not-sr-only md:mt-[36px] md:flex md:h-[48px] md:w-[144px] md:items-center md:justify-center md:rounded-[8px] md:text-[24px] md:whitespace-nowrap md:text-default-white short:sr-only',
-              isCurrentTeam ? 'bg-default-black' : 'bg-neutral-700',
+              TOTAL_BADGE_CLASS,
+              isCurrentTeam ? 'bg-neutral-900' : 'bg-neutral-700',
             )}
           >
             {t('전체 시간')}
@@ -141,11 +154,11 @@ export default function AudienceTimeBasedTimerDisplay({
             seconds={totalRemainingTime}
             testId={`${teamId}-total-timer`}
             isDisabled={!isCurrentTeam}
-            className="mt-[16px] text-[length:min(7.7vw,45px)] md:mt-[12px] md:text-[48px] lg:text-[56px] xl:text-[72px] short:mt-[8px] short:text-[length:min(14vh,45px)]"
+            className={SPEAKING_TOTAL_TIMER_CLASS}
           />
           <span
             className={clsx(
-              'sr-only md:not-sr-only md:mt-[28px] md:flex md:h-[64px] md:w-[200px] md:items-center md:justify-center md:rounded-[8px] md:text-[32px] md:whitespace-nowrap md:text-default-white short:sr-only',
+              CURRENT_BADGE_CLASS,
               isCurrentTeam ? activeCurrentBadgeClass : 'bg-neutral-700',
             )}
           >
@@ -155,7 +168,7 @@ export default function AudienceTimeBasedTimerDisplay({
             seconds={currentSpeakingRemainingTime ?? 0}
             testId={`${teamId}-current-timer`}
             isDisabled={!isCurrentTeam}
-            className="mt-[20px] text-[length:min(11vw,64px)] md:mt-[12px] md:text-[70px] lg:text-[80px] xl:text-[110px] short:mt-[18px] short:text-[length:min(20vh,64px)]"
+            className={SPEAKING_CURRENT_TIMER_CLASS}
           />
           <TimerProgressBar
             progress={progress}
