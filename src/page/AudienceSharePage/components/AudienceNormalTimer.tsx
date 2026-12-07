@@ -14,6 +14,8 @@ const STANCE_ICON_COLOR: Record<Stance, string> = {
   CONS: 'text-stance-red',
   NEUTRAL: 'text-neutral-500',
 };
+const TIMER_VALUE_CLASS =
+  'relative mt-[32px] grid w-[5ch] grid-cols-[2ch_1ch_2ch] items-center justify-center gap-x-[0.33ch] text-[length:min(20vw,96px)] leading-none font-bold tabular-nums md:mt-[64px] md:text-[70px] md:leading-normal xl:text-[110px] short:mt-[8px] short:text-[length:min(22vh,96px)] short:leading-none';
 
 interface AudienceNormalTimerProps {
   remainingTime: number;
@@ -23,21 +25,24 @@ interface AudienceNormalTimerProps {
   teamName: string;
   speaker: string | null;
   isRunning: boolean;
+  hasExpiredBackground?: boolean;
 }
 
 function getProgressBarTeam(stance: Stance): TimerProgressBarTeam {
   return stance === 'NEUTRAL' ? 'DISABLED' : stance;
 }
 
-export default function AudienceNormalTimer({
-  remainingTime,
-  totalTime,
-  speechType,
-  stance,
-  teamName,
-  speaker,
-  isRunning,
-}: AudienceNormalTimerProps) {
+export default function AudienceNormalTimer(props: AudienceNormalTimerProps) {
+  const {
+    remainingTime,
+    totalTime,
+    speechType,
+    stance,
+    teamName,
+    speaker,
+    isRunning,
+    hasExpiredBackground = false,
+  } = props;
   const { t } = useTranslation();
   const normalizedSpeechType = normalizeSpeechTypeKey(speechType);
   const speechTypeLabel = normalizedSpeechType
@@ -56,8 +61,18 @@ export default function AudienceNormalTimer({
   const isOvertime = remainingTime < 0;
 
   return (
-    <div className="flex h-full w-full flex-col items-center [justify-content:safe_center] justify-center md:px-4">
-      <div className="mb-3 flex justify-center short:mb-1">
+    <div
+      className={clsx(
+        'flex h-full w-full flex-col items-center [justify-content:safe_center] justify-center md:px-4',
+        hasExpiredBackground && 'text-white',
+      )}
+    >
+      <div
+        className={clsx(
+          'mb-3 flex justify-center short:mb-1',
+          hasExpiredBackground && 'rounded-full bg-white',
+        )}
+      >
         <AudienceStanceBadge stance={stance} />
       </div>
       <h1 className="text-center text-[36px] font-bold break-keep md:text-[52px] xl:text-[68px] short:text-[28px]">
@@ -72,7 +87,7 @@ export default function AudienceNormalTimer({
           <DTDebate
             className={clsx(
               'h-[20px] shrink-0 md:h-[34px] short:h-[18px]',
-              STANCE_ICON_COLOR[stance],
+              !hasExpiredBackground && STANCE_ICON_COLOR[stance],
             )}
             data-testid="debate-icon"
             aria-hidden="true"
@@ -90,7 +105,7 @@ export default function AudienceNormalTimer({
       )}
 
       <span
-        className="relative mt-[32px] grid w-[5ch] grid-cols-[2ch_1ch_2ch] items-center justify-center gap-x-[0.33ch] text-[length:min(20vw,96px)] leading-none font-bold text-default-black tabular-nums md:mt-[64px] md:text-[70px] md:leading-normal xl:text-[110px] short:mt-[8px] short:text-[length:min(22vh,96px)] short:leading-none"
+        className={TIMER_VALUE_CLASS}
         data-testid="timer-value"
         aria-label={`${isOvertime ? '- ' : ''}${minutes} : ${seconds}`}
       >
