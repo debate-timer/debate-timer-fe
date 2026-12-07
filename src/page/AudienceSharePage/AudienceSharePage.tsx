@@ -1,6 +1,7 @@
 import { parsePositiveId } from '../../util/headerNavigation';
 import AudienceHeaderContainer from '../../layout/components/header/AudienceHeaderContainer';
-import { useEffect, useMemo } from 'react';
+import { type ReactNode, useEffect, useMemo } from 'react';
+import clsx from 'clsx';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { MdErrorOutline } from 'react-icons/md';
@@ -20,6 +21,8 @@ import LoadingSpinner from '../../components/LoadingSpinner/LoadingSpinner';
 import { useGetDebateTableDataForShare } from '../../hooks/query/useGetDebateTableDataForShare';
 import useScreenWakeLock from '../../hooks/useScreenWakeLock';
 import { resolveAudienceScreenState } from './hooks/AudienceScreenState';
+import { bgColorMap, type TimerBGState } from '../../types/type';
+import { getTimerStatusByTime } from '../../util/timerBackground';
 import {
   buildLangPath,
   DEFAULT_LANG,
@@ -134,16 +137,17 @@ function AudienceShareSession() {
 
   // 네트워크 지연 보정 기준 시각
   const syncedAt = state.status === 'displaying' ? state.syncedAt : null;
+  const isNormalTimerRunning =
+    viewState.type === 'NORMAL_TIMER' &&
+    viewState.displayData.isRunning &&
+    !isChairmanAbsent;
 
   const normalCountdown = useAudienceCountdown({
     receivedTime:
       viewState.type === 'NORMAL_TIMER'
         ? viewState.displayData.singleTime
         : null,
-    isRunning:
-      viewState.type === 'NORMAL_TIMER'
-        ? viewState.displayData.isRunning && !isChairmanAbsent
-        : false,
+    isRunning: isNormalTimerRunning,
     // 끊김으로 멈출 때는 마지막 수신 시간으로 되돌리지 않고 현재 값을 유지
     shouldResetOnRunStateChange: !isChairmanAbsent,
     syncedAt,
@@ -191,31 +195,40 @@ function AudienceShareSession() {
     window.location.reload();
   };
 
-  const renderContent = () => {
+  const renderContent = (): { content: ReactNode; bg: TimerBGState } => {
     switch (viewState.type) {
       case 'LOADING':
-        return <LoadingContent />;
+      case 'FINISHED':
+        return { content: <LoadingContent />, bg: 'default' };
 
       case 'WAITING':
-        return <DebateWaitingNotice message={viewState.message} />;
+        return {
+          content: <DebateWaitingNotice message={viewState.message} />,
+          bg: 'default',
+        };
 
-      case 'NORMAL_TIMER':
-        return (
-          <div className="flex h-full w-full [align-items:safe_center] items-center justify-center">
-            <AudienceNormalTimer
-              remainingTime={
-                normalCountdown.currentSeconds ??
-                viewState.displayData.singleTime
-              }
-              totalTime={viewState.timeBox.time}
-              speechType={viewState.timeBox.speechType}
-              stance={viewState.timeBox.stance}
-              teamName={viewState.teamName}
-              speaker={viewState.timeBox.speaker}
-              isRunning={viewState.displayData.isRunning}
-            />
-          </div>
-        );
+      case 'NORMAL_TIMER': {
+        const remainingTime =
+          normalCountdown.currentSeconds ?? viewState.displayData.singleTime;
+        const bg = getTimerStatusByTime(remainingTime, isNormalTimerRunning);
+        return {
+          content: (
+            <div className="flex h-full w-full [align-items:safe_center] items-center justify-center">
+              <AudienceNormalTimer
+                remainingTime={remainingTime}
+                totalTime={viewState.timeBox.time}
+                speechType={viewState.timeBox.speechType}
+                stance={viewState.timeBox.stance}
+                teamName={viewState.teamName}
+                speaker={viewState.timeBox.speaker}
+                isRunning={isNormalTimerRunning}
+                hasExpiredBackground={bg === 'expired'}
+              />
+            </div>
+          ),
+          bg,
+        };
+      }
 
       case 'TIME_BASED_TIMER': {
         const prosTotalRemainingTime =
@@ -235,40 +248,49 @@ function AudienceShareSession() {
             : (timeBasedCountdown.cons.currentSpeakingRemainingTime ??
               viewState.timeBox.timePerSpeaking);
 
-        return (
-          <div className="flex h-full w-full [align-items:safe_center] items-center justify-center md:px-4 xl:px-12">
-            <AudienceTimeBasedTimer
-              prosTeamName={viewState.prosTeamName}
-              consTeamName={viewState.consTeamName}
-              timePerTeam={viewState.timeBox.timePerTeam}
-              timePerSpeaking={viewState.timeBox.timePerSpeaking}
-              prosTotalRemainingTime={prosTotalRemainingTime}
-              consTotalRemainingTime={consTotalRemainingTime}
-              prosCurrentSpeakingRemainingTime={
-                prosCurrentSpeakingRemainingTime
-              }
-              consCurrentSpeakingRemainingTime={
-                consCurrentSpeakingRemainingTime
-              }
-              currentTeam={viewState.displayData.currentTeam}
-              isRunning={
-                viewState.displayData.currentTeam === 'PROS'
-                  ? timeBasedCountdown.pros.isRunning
-                  : timeBasedCountdown.cons.isRunning
-              }
-            />
-          </div>
-        );
-      }
+        const { currentTeam } = viewState.displayData;
+        const isRunning =
+          currentTeam === 'PROS'
+            ? timeBasedCountdown.pros.isRunning
+            : timeBasedCountdown.cons.isRunning;
+        const remainingTime =
+          currentTeam === 'PROS'
+            ? (prosCurrentSpeakingRemainingTime ?? prosTotalRemainingTime)
+            : (consCurrentSpeakingRemainingTime ?? consTotalRemainingTime);
 
-      case 'FINISHED':
-        return <LoadingContent />;
+        return {
+          content: (
+            <div className="flex h-full w-full [align-items:safe_center] items-center justify-center md:px-4 xl:px-12">
+              <AudienceTimeBasedTimer
+                prosTeamName={viewState.prosTeamName}
+                consTeamName={viewState.consTeamName}
+                timePerTeam={viewState.timeBox.timePerTeam}
+                timePerSpeaking={viewState.timeBox.timePerSpeaking}
+                prosTotalRemainingTime={prosTotalRemainingTime}
+                consTotalRemainingTime={consTotalRemainingTime}
+                prosCurrentSpeakingRemainingTime={
+                  prosCurrentSpeakingRemainingTime
+                }
+                consCurrentSpeakingRemainingTime={
+                  consCurrentSpeakingRemainingTime
+                }
+                currentTeam={currentTeam}
+                isRunning={isRunning}
+              />
+            </div>
+          ),
+          bg: getTimerStatusByTime(remainingTime, isRunning),
+        };
+      }
 
       case 'ERROR':
       case 'CONFIG_ERROR':
-        return (
-          <ErrorContent message={viewState.message} onReload={handleReload} />
-        );
+        return {
+          content: (
+            <ErrorContent message={viewState.message} onReload={handleReload} />
+          ),
+          bg: 'default',
+        };
     }
   };
 
@@ -280,6 +302,7 @@ function AudienceShareSession() {
   const shouldShowAbsentNotice =
     isTimerVisible && isChairmanAbsent && !isConnectionLost;
 
+  const { content, bg } = renderContent();
   const tableInfo = debateTableQuery.data?.info;
   return (
     <DefaultLayout
@@ -290,15 +313,21 @@ function AudienceShareSession() {
         />
       }
     >
-      <DefaultLayout.ContentContainer>
-        <div className="relative flex h-full w-full flex-col">
+      <DefaultLayout.ContentContainer noPadding>
+        <div
+          className={clsx(
+            'relative flex h-full w-full flex-col px-4 py-4 md:px-8',
+            bgColorMap[bg],
+          )}
+          data-testid="audience-timer-background"
+        >
           {shouldShowWaitingNotice ? (
             <div className="shrink-0 pb-2">
               <ChairmanStatusNotice variant="waiting" />
             </div>
           ) : null}
           <div className="relative min-h-0 w-full flex-1">
-            {renderContent()}
+            {content}
             {shouldShowAbsentNotice ? (
               <ChairmanStatusNotice variant="absent" />
             ) : null}
@@ -307,7 +336,14 @@ function AudienceShareSession() {
             ) : null}
           </div>
           {!isFinished ? (
-            <div className="shrink-0 pt-2">
+            <div
+              className={clsx(
+                'shrink-0',
+                bg === 'expired' && recorder.isAvailable
+                  ? 'mt-2 max-w-full self-center rounded-xl bg-white p-2 text-neutral-900'
+                  : 'pt-2',
+              )}
+            >
               <AudienceRecordingControl
                 isAvailable={recorder.isAvailable}
                 sessionKey={recordingJoin?.sessionKey ?? null}
