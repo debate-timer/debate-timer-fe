@@ -98,6 +98,7 @@ const NODE_TEST_FILES = [
   'src/util/recordingQuality.test.ts',
   'src/util/recordingQualityMeter.test.ts',
   'src/util/settingsController.test.ts',
+  'src/util/timerBackground.test.ts',
   'src/util/transcriptStatus.test.ts',
   'src/util/turnRecording.test.ts',
 ];
