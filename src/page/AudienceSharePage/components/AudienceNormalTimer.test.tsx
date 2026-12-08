@@ -175,5 +175,35 @@ describe('AudienceNormalTimer', () => {
       'aria-valuenow',
       '100',
     );
+    expect(screen.getByTestId('timer-value').parentElement).not.toHaveClass(
+      'text-white',
+    );
+    expect(screen.getByTestId('debate-icon')).toHaveClass('text-stance-blue');
+  });
+
+  it('초과 배경이 적용되면 흰색 글자와 아이콘, 흰색 배지 배경으로 대비를 확보한다', () => {
+    render(
+      <AudienceNormalTimer
+        remainingTime={-5}
+        totalTime={60}
+        speechType="입론"
+        stance="PROS"
+        teamName="찬성"
+        speaker="김토론"
+        isRunning={true}
+        hasExpiredBackground={true}
+      />,
+    );
+
+    expect(screen.getByTestId('timer-value').parentElement).toHaveClass(
+      'text-white',
+    );
+    expect(screen.getByText('찬성').parentElement?.parentElement).toHaveClass(
+      'rounded-full',
+      'bg-white',
+    );
+    expect(screen.getByTestId('debate-icon')).not.toHaveClass(
+      'text-stance-blue',
+    );
   });
 });

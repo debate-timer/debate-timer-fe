@@ -9,6 +9,7 @@ import AudienceSharePage from './AudienceSharePage';
 import * as useAudienceSocketModule from '../../hooks/sockets/useAudienceSocket';
 import { CHAIRMAN_ABSENT_TIMEOUT_MS } from './hooks/useAudienceShareState';
 import { GetDebateTableDataForShareResponseType } from '../../apis/responses/live';
+import { bgColorMap, TimerBGState } from '../../types/type';
 
 // 소켓 연결만 대체하고, 청중 상태 훅과 화면 판단 로직은 실제 코드로 검증한다
 vi.mock('../../hooks/sockets/useAudienceSocket');
@@ -52,7 +53,7 @@ const mockDebateTableData: GetDebateTableDataForShareResponseType = {
   ],
 };
 
-describe('AudienceSharePage 통합 - 청중이 사회자보다 먼저 입장', () => {
+describe('청중 공유 화면 통합', () => {
   let socketState: AudienceSocketState;
 
   const setSocketState = (state: Partial<AudienceSocketState>) => {
@@ -83,6 +84,41 @@ describe('AudienceSharePage 통합 - 청중이 사회자보다 먼저 입장', (
     await act(async () => {
       await vi.advanceTimersByTimeAsync(ms);
     });
+  };
+
+  const receiveNormalTimerEvent = async (
+    rerenderPage: () => void,
+    eventType: 'SYNC' | 'STOP' | 'PLAY',
+    remainingTime: number,
+    version: number,
+    isRunning?: boolean,
+  ) => {
+    const receivedAt = Date.now();
+    setSocketState({
+      latestMessage: {
+        eventType,
+        data: { timerType: 'NORMAL', sequence: 0, remainingTime, isRunning },
+        version,
+      },
+      latestMessageReceivedAt: receivedAt,
+      lastReceivedAt: receivedAt,
+    });
+    rerenderPage();
+    await advance(0);
+  };
+
+  const expectTimer = (displayedTime: string, status: TimerBGState) => {
+    expect(screen.getByTestId('timer-value')).toHaveAttribute(
+      'aria-label',
+      displayedTime,
+    );
+    const background = screen.getByTestId('audience-timer-background');
+    const colorClasses = Object.values(bgColorMap).filter(
+      (className) => className && background.classList.contains(className),
+    );
+    expect(colorClasses).toEqual(
+      status === 'default' ? [] : [bgColorMap[status]],
+    );
   };
 
   beforeEach(() => {
@@ -226,5 +262,36 @@ describe('AudienceSharePage 통합 - 청중이 사회자보다 먼저 입장', (
       'aria-valuenow',
       '50',
     );
+  });
+
+  it('일반 타이머의 로컬 시간이 30초에 도달하면 경고 배경을 표시하고 일시정지하면 기본 배경으로 돌아간다', async () => {
+    const { rerenderPage } = renderPage();
+    await advance(100);
+
+    await receiveNormalTimerEvent(rerenderPage, 'SYNC', 31, 1, true);
+    expectTimer('00 : 31', 'default');
+
+    await advance(1000);
+    expectTimer('00 : 30', 'warning');
+
+    await receiveNormalTimerEvent(rerenderPage, 'STOP', 30, 2);
+    expectTimer('00 : 30', 'default');
+  });
+
+  it('일반 타이머를 10초에서 재개하면 위험 배경을 표시하고 시간이 초과되면 배경을 바꾼다', async () => {
+    const { rerenderPage } = renderPage();
+    await advance(100);
+
+    await receiveNormalTimerEvent(rerenderPage, 'SYNC', 10, 1, false);
+    expectTimer('00 : 10', 'default');
+
+    await receiveNormalTimerEvent(rerenderPage, 'PLAY', 10, 2);
+    expectTimer('00 : 10', 'danger');
+
+    await advance(10000);
+    expectTimer('00 : 00', 'danger');
+
+    await advance(1000);
+    expectTimer('- 00 : 01', 'expired');
   });
 });
