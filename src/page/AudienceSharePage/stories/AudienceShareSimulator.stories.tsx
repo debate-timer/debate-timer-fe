@@ -5,6 +5,7 @@ import { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { IMessage, StompSubscription } from '@stomp/stompjs';
 import { Route, Routes, useNavigate } from 'react-router-dom';
+import i18n from '../../../i18n';
 import { socketManager } from '../../../apis/sockets/SocketManager';
 import {
   SocketMessage,
@@ -375,12 +376,18 @@ export const Mobile: Story = {
 
 async function triggerSimulatorSync(
   canvasElement: HTMLElement,
-  buttonLabel: string,
+  buttonLabelKey: string,
   expectedClass: string,
 ) {
   const canvas = within(canvasElement);
-  await canvas.findByText('토론 시작을 대기 중입니다.');
-  await userEvent.click(canvas.getByRole('button', { name: buttonLabel }));
+  const button = await waitFor(() => {
+    expect(i18n.isInitialized).toBe(true);
+    canvas.getByRole('heading', {
+      name: i18n.t('토론 시작을 대기 중입니다.'),
+    });
+    return canvas.getByRole('button', { name: i18n.t(buttonLabelKey) });
+  });
+  await userEvent.click(button);
   await waitFor(() => {
     expect(canvas.getByTestId('audience-timer-background')).toHaveClass(
       expectedClass,
