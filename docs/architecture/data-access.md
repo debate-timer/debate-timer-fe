@@ -101,8 +101,10 @@ ID를 붙여 `request<GetChairmanTokenResponseType>('GET', endpoint, null, null)
 `src/repositories/DebateTableRepository.ts`가 토론 테이블 CRUD 계약과
 `getRepository()` 선택을 소유함. 게스트 흐름은 `SessionDebateTableRepository`,
 그 외는 `ApiDebateTableRepository`를 사용함. 두 구현은 같은 인터페이스를 따르는
-인스턴스로 제공됨. 게스트 테이블 세션 저장의 브라우저 경계는
-`src/util/sessionStorage.ts`가 소유함. 타이머 화면에서 쌓아 종료 화면에서 보내는
+인스턴스로 제공됨. `useGetDebateTableData`는 게스트 흐름이 아니면 양의 정수 ID만
+조회하며, fetch 시점에 게스트 세션이 없고 ID도 유효하지 않으면 서버 요청 없이
+실패 처리함. 조회할 수 없는 ID로 들어온 개요·수정 화면은 오류 화면을 보여줌.
+게스트 테이블 세션 저장의 브라우저 경계는 `src/util/sessionStorage.ts`가 소유함. 타이머 화면에서 쌓아 종료 화면에서 보내는
 토론 기록 초안은 `src/util/transcriptDraft.ts`가 테이블별 키로 소유함. 초안은
 STT 모드(`RPC`·`SONIOX`)와 Soniox 전사를 기다리는 구간을 함께 저장함. 종료
 화면은 초안을 끝낸 것으로 표시하고 제출 상태만 읽음. 제출은 `RootLayout`이
