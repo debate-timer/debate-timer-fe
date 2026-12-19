@@ -5,7 +5,6 @@ const INITIAL: Parameters<typeof useDebateMenuIssues>[0] = {
   canShare: true,
   share: { isSharing: false, isLoading: false, isError: false },
   transcript: {
-    sttMode: 'MULTI_DEVICE',
     isEnabled: true,
     error: null,
     failedCount: 3,
