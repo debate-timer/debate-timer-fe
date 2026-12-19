@@ -11,19 +11,6 @@ describe('토론 기록 전송 배너', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('보내는 중에는 정리 중임을 알린다', () => {
-    render(
-      <TranscriptBanner
-        status="submitting"
-        onOpen={vi.fn()}
-        onRetry={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByText('토론 기록을 보내고 있어요')).toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
-  });
-
   it('준비되면 속기록과 분석 보고서 화면으로 이동한다', async () => {
     const user = userEvent.setup();
     const onOpen = vi.fn();
@@ -66,18 +53,17 @@ describe('토론 기록 전송 배너', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('Soniox 전사를 기다리는 동안 남은 구간 수를 알린다', () => {
+  it('서버가 속기록을 만드는 동안 전사 중임을 알린다', () => {
     render(
       <TranscriptBanner
         status="transcribing"
-        pendingCount={2}
         onOpen={vi.fn()}
         onRetry={vi.fn()}
       />,
     );
 
     expect(
-      screen.getByText('발언을 텍스트로 바꾸고 있어요 (2개 구간 남음)'),
+      screen.getByText('발언을 텍스트로 바꾸고 있어요'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
