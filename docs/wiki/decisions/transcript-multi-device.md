@@ -48,7 +48,7 @@
 
 ### TRANSCRIPT-MULTI-DEVICE-DEC-005 — 속기 방식을 다기기 녹음으로 통일
 
-- 결정일: 2026-12-20, 상태: 승인임. 작업: FE [이슈 #649](https://github.com/debate-timer/debate-timer-fe/issues/649)·`refactor/#649-unify-multi-device-stt`, BE [이슈 #360](https://github.com/debate-timer/debate-timer-be/issues/360)임.
+- 결정일: 2026-12-20, 상태: 승인임. 작업: FE [PR #650](https://github.com/debate-timer/debate-timer-fe/pull/650)(이슈 #649), BE [PR #361](https://github.com/debate-timer/debate-timer-be/pull/361)(이슈 #360)임.
 - 승인 근거: 사용자가 속기록 STT에서 구글 STT(크롬 실시간 인식)와 단일 기기 Soniox를 제외하고 V2 다기기 녹음으로 통일하도록 요청했음. 피쳐 플래그는 프론트에서 유지하도록 지정했음.
 - 대체 관계: [DEC-002](#transcript-multi-device-dec-002--fe-진입점과-청중-참여-방식)의 방식 선택지 항목과 [DEBATE-CONTROLS-DEC-002](debate-controls.md#debate-controls-dec-002--종료한-기록의-앱-수명-제출) 전체를 대체함.
 
