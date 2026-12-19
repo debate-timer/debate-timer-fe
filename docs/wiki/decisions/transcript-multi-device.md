@@ -49,11 +49,11 @@
 ### TRANSCRIPT-MULTI-DEVICE-DEC-005 — 속기 방식을 다기기 녹음으로 통일
 
 - 결정일: 2026-12-20, 상태: 승인임. 작업: FE [PR #650](https://github.com/debate-timer/debate-timer-fe/pull/650)(이슈 #649), BE [PR #361](https://github.com/debate-timer/debate-timer-be/pull/361)(이슈 #360)임.
-- 승인 근거: 사용자가 속기록 STT에서 구글 STT(크롬 실시간 인식)와 단일 기기 Soniox를 제외하고 V2 다기기 녹음으로 통일하도록 요청했음. 피쳐 플래그는 프론트에서 유지하도록 지정했음.
+- 승인 근거: 사용자가 속기록 STT에서 구글 STT(크롬 실시간 인식)와 단일 기기 Soniox를 제외하고 V2 다기기 녹음으로 통일하도록 요청했음. `TRANSCRIPT` 피쳐 플래그는 프론트에서 유지하고, 다기기 녹음 전용 플래그는 지우도록 지정했음.
 - 대체 관계: [DEC-002](#transcript-multi-device-dec-002--fe-진입점과-청중-참여-방식)의 방식 선택지 항목과 [DEBATE-CONTROLS-DEC-002](debate-controls.md#debate-controls-dec-002--종료한-기록의-앱-수명-제출) 전체를 대체함.
 
 | 결정 | 이유·한계 | 현행 정책 |
 | --- | --- | --- |
 | 토론 메뉴의 음성 인식 방식 선택을 없애고 속기는 항상 다기기 녹음으로 시작함. RPC·단일 기기 Soniox 훅, `POST /api/stt/soniox`, 기록 초안·앱 수명 제출기, `POST /api/transcripts/{tableId}`를 FE·BE에서 제거함 | 청중이 없으면 사회자 기기만 후보가 되므로 단일 기기 Soniox의 역할을 대신함. 크롬 실시간 인식은 크롬에서만 동작하고 서버가 오디오를 보관하지 않음. 녹음을 지원하지 않는 브라우저는 속기를 쓸 수 없음 | [진입점과 청중 참여](../feature/transcript-multi-device.md#진입점과-청중-참여) |
-| 속기 진입과 다기기 녹음 사회자 API는 `TRANSCRIPT` 플래그만 확인함. `MULTI_DEVICE_RECORDING` 플래그 값·타입은 남기되 확인하는 곳이 없음 | 사용자가 `TRANSCRIPT`만 있어도 속기를 쓸 수 있게 요청함. 기존 `TRANSCRIPT` 회원이 따로 플래그를 받지 않아도 새 기록을 만듦 | [토론 메뉴와 진행 수명](../feature/debate-controls.md#기능별-정책) |
+| 속기 진입과 다기기 녹음 사회자 API는 `TRANSCRIPT` 플래그만 확인함. `MULTI_DEVICE_RECORDING` 플래그는 FE 타입·BE enum에서 지우고 부여된 행은 마이그레이션으로 삭제함 | 사용자가 `TRANSCRIPT`만 있어도 속기를 쓸 수 있게 하고, 쓰이지 않는 `MULTI_DEVICE_RECORDING` 플래그는 지우도록 요청함. 기존 `TRANSCRIPT` 회원이 따로 플래그를 받지 않아도 새 기록을 만듦 | [토론 메뉴와 진행 수명](../feature/debate-controls.md#기능별-정책) |
 | 이전 속기록의 STT 모드 값(`RPC`·`SONIOX`)과 조회 표시는 유지함 | 이미 만든 기록을 그대로 보여 줌. 새 기록은 모두 `SONIOX`임 | [목적과 제공 기능](../feature/transcript-multi-device.md#목적과-제공-기능) |
