@@ -125,11 +125,6 @@ export const transcriptHandlers = [
     return HttpResponse.json(mockTranscripts);
   }),
 
-  // POST /api/transcripts/{tableId}
-  http.post(ApiUrl.transcript + '/:tableId', () => {
-    return HttpResponse.json({ id: 1 }, { status: 201 });
-  }),
-
   // GET /api/transcripts/{transcriptId}
   http.get(ApiUrl.transcript + '/:transcriptId', ({ params }) => {
     return HttpResponse.json({

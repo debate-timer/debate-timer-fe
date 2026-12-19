@@ -1,34 +1,11 @@
 import { ApiUrl } from '../endpoints';
-import { RequestOptions, request } from '../primitives';
-import { PostTranscriptRequestType } from '../requests/transcript';
+import { request } from '../primitives';
 import {
   GetSharedTranscriptResponseType,
   GetTranscriptResponseType,
   GetTranscriptsResponseType,
-  PostTranscriptResponseType,
   PostTranscriptShareResponseType,
 } from '../responses/transcript';
-
-// POST /api/transcripts/{tableId}
-export async function postTranscript(
-  tableId: number,
-  body: PostTranscriptRequestType,
-  options: Pick<
-    RequestOptions,
-    'expectedMemberId' | 'expectedAuthRevision'
-  > = {},
-): Promise<PostTranscriptResponseType> {
-  const requestUrl = `${ApiUrl.transcript}/${encodeURIComponent(tableId)}`;
-  const response = await request<PostTranscriptResponseType>(
-    'POST',
-    requestUrl,
-    body,
-    null,
-    options,
-  );
-
-  return response.data;
-}
 
 // GET /api/transcripts/{transcriptId}
 export async function getTranscript(

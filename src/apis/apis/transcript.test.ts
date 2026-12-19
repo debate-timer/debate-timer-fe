@@ -1,7 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { server } from '../../mocks/server';
 import { ApiUrl } from '../endpoints';
-import { PostTranscriptRequestType } from '../requests/transcript';
 import {
   GetSharedTranscriptResponseType,
   GetTranscriptResponseType,
@@ -12,7 +11,6 @@ import {
   getSharedTranscript,
   getTranscript,
   getTranscripts,
-  postTranscript,
   postTranscriptShare,
 } from './transcript';
 
@@ -43,33 +41,6 @@ const mockTranscript: GetTranscriptResponseType = {
 };
 
 describe('토론 기록 API', () => {
-  it('테이블 ID와 발언 구간을 보내 토론 기록을 생성한다', async () => {
-    const body: PostTranscriptRequestType = {
-      segments: [
-        {
-          timeBoxIndex: 0,
-          team: null,
-          utterances: [{ offsetMs: 1000, text: '찬성 입론입니다' }],
-        },
-      ],
-      sttMode: 'SONIOX',
-    };
-    server.use(
-      http.post(
-        `${ApiUrl.transcript}/:tableId`,
-        async ({ params, request }) => {
-          expect(params.tableId).toBe('5');
-          expect(await request.json()).toEqual(body);
-          return HttpResponse.json({ id: 11 }, { status: 201 });
-        },
-      ),
-    );
-
-    const data = await postTranscript(5, body);
-
-    expect(data).toEqual({ id: 11 });
-  });
-
   it('기록 ID로 속기록과 분석 상태를 조회한다', async () => {
     server.use(
       http.get(`${ApiUrl.transcript}/:transcriptId`, ({ params }) => {
