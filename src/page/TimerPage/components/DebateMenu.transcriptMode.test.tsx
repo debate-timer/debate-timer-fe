@@ -223,7 +223,7 @@ describe('토론 기능의 상태 안내', () => {
       screen.getByRole('button', { name: '공유 다시 시도' }),
     ).toBeEnabled();
   });
-  it('녹음을 꺼도 남은 구간을 표시한다', async () => {
+  it('업로드 중인 구간이 있으면 그 수를 표시한다', async () => {
     mockRecorder({ pendingCount: 2 });
     renderMenu();
     await userEvent.click(screen.getByRole('button', { name: '토론 메뉴' }));
