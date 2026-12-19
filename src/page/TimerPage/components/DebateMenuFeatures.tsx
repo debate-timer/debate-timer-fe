@@ -16,7 +16,6 @@ const SHARE_ERRORS = {
 const TRANSCRIPT_ERRORS = {
   'not-allowed': '마이크 권한을 허용해야 토론을 기록할 수 있어요',
   unsupported: '이 브라우저에서는 음성 기록을 지원하지 않습니다.',
-  recognition: '음성 인식이 중단됐어요.',
   session: '녹음 세션에 연결하지 못했어요.',
 };
 
@@ -121,12 +120,11 @@ export function TranscriptMenuSection(props: FeatureProps) {
   const { transcript, menuIssues } = controls;
   const failureRef = useRef<HTMLParagraphElement>(null);
   const shareAdviceRef = useRef<HTMLParagraphElement>(null);
-  const unsupported = !Object.values(transcript.supportedModes).some(Boolean);
   const restriction =
     unavailableReason ??
     (!controls.canTranscribe
       ? t('사용 권한이 필요한 기능입니다.')
-      : unsupported
+      : !transcript.isSupported
         ? t('이 브라우저에서는 음성 기록을 지원하지 않습니다.')
         : undefined);
   const hasError = controls.statuses.transcript === 'error';
@@ -136,12 +134,6 @@ export function TranscriptMenuSection(props: FeatureProps) {
       ? t('녹음 중...')
       : t('녹음 대기 중');
   const figures = [];
-  if (
-    transcript.sttMode !== 'MULTI_DEVICE' &&
-    (transcript.isEnabled || transcript.utteranceCount > 0)
-  ) {
-    figures.push(t('{{count}}문장 기록', { count: transcript.utteranceCount }));
-  }
   if (transcript.pendingCount > 0) {
     figures.push(
       t('{{count}}개 구간 전사 중', { count: transcript.pendingCount }),
@@ -179,12 +171,9 @@ export function TranscriptMenuSection(props: FeatureProps) {
               {transcript.failedCount > 0 && (
                 <>
                   <p ref={failureRef} tabIndex={-1}>
-                    {t(
-                      transcript.sttMode === 'MULTI_DEVICE'
-                        ? '사회자 기기에서 {{count}}개 구간 업로드 실패'
-                        : '{{count}}개 구간 전사 실패',
-                      { count: transcript.failedCount },
-                    )}
+                    {t('사회자 기기에서 {{count}}개 구간 업로드 실패', {
+                      count: transcript.failedCount,
+                    })}
                   </p>
                   {menuIssues.hasUnseenFailures && (
                     <Button
