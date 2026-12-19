@@ -116,16 +116,11 @@ function TimerPageSession() {
   const timerType = data && data.table[index].boxType;
 
   // 토론 기록: 타이머가 실행되는 동안 사회자·청중 기기가 현재 타임박스(자유토론은 현재 팀) 구간을 녹음한다(다기기 녹음).
-  // 속기록(TRANSCRIPT)과 다기기 녹음(MULTI_DEVICE_RECORDING) 피쳐 플래그를 모두 부여받은 회원에게만 보여준다.
+  // 피쳐 플래그(TRANSCRIPT)를 부여받은 회원에게만 보여준다.
   const isMemberFlow = isLoggedIn() && !isGuestFlow();
-  const { isEnabled: hasTranscriptOnlyFlag } = useFeatureFlag('TRANSCRIPT', {
+  const { isEnabled: hasTranscriptFlag } = useFeatureFlag('TRANSCRIPT', {
     enabled: isMemberFlow,
   });
-  const { isEnabled: hasMultiDeviceFlag } = useFeatureFlag(
-    'MULTI_DEVICE_RECORDING',
-    { enabled: isMemberFlow },
-  );
-  const hasTranscriptFlag = hasTranscriptOnlyFlag && hasMultiDeviceFlag;
   const isTranscribeAvailable = isMemberFlow && hasTranscriptFlag;
   const [pauseAdditionalRevision, setPauseAdditionalRevision] = useState(0);
   const { pauseTimer: pauseNormalTimer } = normalTimer;
