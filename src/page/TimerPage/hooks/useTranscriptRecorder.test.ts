@@ -27,6 +27,12 @@ const params = {
   getSegmentVersion: () => 7,
 };
 
+// 끝나지 않은 시작 응답이 다음 테스트로 넘어가지 않게 한다.
+afterEach(() => {
+  multiDevice.enable.mockReset();
+  multiDevice.enable.mockImplementation(async () => {});
+});
+
 describe('다기기 녹음 기록 훅', () => {
   beforeEach(() => {
     vi.mocked(useMultiDeviceTranscriber).mockReturnValue({ ...multiDevice });
@@ -79,6 +85,37 @@ describe('다기기 녹음 기록 훅', () => {
     });
 
     expect(returned).toEqual(closed);
+  });
+
+  it('시작 대기 중에 끄면 대기를 풀고, 늦게 끝난 이전 시작이 새 시작의 대기를 지우지 않는다', async () => {
+    const starts: (() => void)[] = [];
+    const pendingStart = () =>
+      new Promise<void>((resolve) => starts.push(resolve));
+    multiDevice.enable
+      .mockImplementationOnce(pendingStart)
+      .mockImplementationOnce(pendingStart);
+    const { result } = renderHook(() => useTranscriptRecorder(params));
+
+    let first!: Promise<void>;
+    act(() => {
+      first = result.current.enable();
+    });
+    expect(result.current.isPending).toBe(true);
+
+    act(() => {
+      result.current.disable();
+    });
+    expect(result.current.isPending).toBe(false);
+
+    act(() => {
+      void result.current.enable();
+    });
+    expect(multiDevice.enable).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      starts[0]();
+      await first;
+    });
+    expect(result.current.isPending).toBe(true);
   });
 
   it('테이블이 바뀌면 녹음을 버린다', () => {

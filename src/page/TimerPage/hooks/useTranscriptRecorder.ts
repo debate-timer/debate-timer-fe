@@ -37,33 +37,44 @@ export default function useTranscriptRecorder(
   } = multiDevice;
   const [isPending, setIsPending] = useState(false);
   const isPendingRef = useRef(false);
+  // 켜기 시도 번호. 끄거나 버린 뒤 늦게 끝난 이전 시도가 새 시도의 대기 상태를 지우지 않게 한다.
+  const attemptRef = useRef(0);
+
+  const releasePending = useCallback(() => {
+    attemptRef.current += 1;
+    isPendingRef.current = false;
+    setIsPending(false);
+  }, []);
 
   const enable = useCallback(async () => {
     if (isPendingRef.current) {
       return;
     }
     recognitionLangRef.current ??= params.lang;
+    const attempt = ++attemptRef.current;
     isPendingRef.current = true;
     setIsPending(true);
     try {
       await enableMultiDevice(recognitionLangRef.current);
     } finally {
-      isPendingRef.current = false;
-      setIsPending(false);
+      if (attempt === attemptRef.current) {
+        isPendingRef.current = false;
+        setIsPending(false);
+      }
     }
   }, [enableMultiDevice, params.lang]);
 
-  // 다기기 녹음은 끄면 세션을 끝내므로, 청중에게 알릴 끝낸 세션의 참가 정보를 돌려준다.
-  const disable = useCallback(
-    (): RecordingJoin | null => disableMultiDevice(),
-    [disableMultiDevice],
-  );
+  // 끄면 녹음 세션을 취소하므로, 청중에게 알릴 취소한 세션의 참가 정보를 돌려준다.
+  // 켜는 중에 끄면 그 시작을 버리고 대기 상태도 바로 푼다.
+  const disable = useCallback((): RecordingJoin | null => {
+    releasePending();
+    return disableMultiDevice();
+  }, [disableMultiDevice, releasePending]);
 
   const discard = useCallback(() => {
     discardMultiDevice();
-    isPendingRef.current = false;
-    setIsPending(false);
-  }, [discardMultiDevice]);
+    releasePending();
+  }, [discardMultiDevice, releasePending]);
 
   const identityRef = useRef({
     tableId: params.tableId,
