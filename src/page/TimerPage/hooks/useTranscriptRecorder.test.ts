@@ -1,35 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
-import useDebateTranscriber from './useDebateTranscriber';
 import useMultiDeviceTranscriber from './useMultiDeviceTranscriber';
-import useSonioxTranscriber from './useSonioxTranscriber';
 import useTranscriptRecorder from './useTranscriptRecorder';
 
-vi.mock('./useDebateTranscriber', () => ({ default: vi.fn() }));
-vi.mock('./useSonioxTranscriber', () => ({ default: vi.fn() }));
 vi.mock('./useMultiDeviceTranscriber', () => ({ default: vi.fn() }));
-
-const rpc = {
-  isSupported: true,
-  isEnabled: false,
-  isListening: false,
-  utteranceCount: 1,
-  error: null,
-  enable: vi.fn(),
-  disable: vi.fn(),
-  discard: vi.fn(),
-};
-const soniox = {
-  isSupported: true,
-  isEnabled: false,
-  isListening: false,
-  utteranceCount: 4,
-  pendingCount: 2,
-  failedCount: 1,
-  error: null,
-  enable: vi.fn(async () => {}),
-  disable: vi.fn(),
-  discard: vi.fn(),
-};
 
 const multiDevice = {
   isSupported: true,
@@ -51,198 +24,60 @@ const params = {
   team: null,
   isRunning: true,
   lang: 'ko-KR',
+  getSegmentVersion: () => 7,
 };
 
-describe('STT 모드 선택 기록 훅', () => {
+// 끝나지 않은 시작 응답이 다음 테스트로 넘어가지 않게 한다.
+afterEach(() => {
+  multiDevice.enable.mockReset();
+  multiDevice.enable.mockImplementation(async () => {});
+});
+
+describe('다기기 녹음 기록 훅', () => {
   beforeEach(() => {
-    vi.mocked(useDebateTranscriber).mockReturnValue({ ...rpc });
-    vi.mocked(useSonioxTranscriber).mockReturnValue({ ...soniox });
     vi.mocked(useMultiDeviceTranscriber).mockReturnValue({ ...multiDevice });
-    rpc.enable.mockClear();
-    soniox.enable.mockClear();
     multiDevice.enable.mockClear();
+    multiDevice.disable.mockClear();
     multiDevice.discard.mockClear();
-    soniox.discard.mockClear();
-    rpc.enable.mockClear();
   });
 
-  it('처음에는 RPC 모드이고 모드를 바꿀 수 있다', () => {
-    const { result } = renderHook(() => useTranscriptRecorder(params));
+  it('공유 이벤트 version을 다기기 녹음에 넘긴다', () => {
+    renderHook(() => useTranscriptRecorder(params));
 
-    expect(result.current.sttMode).toBe('RPC');
-    expect(result.current.isModeLocked).toBe(false);
-    expect(result.current.supportedModes).toEqual({
-      RPC: true,
-      SONIOX: true,
-      MULTI_DEVICE: false,
-    });
+    const passed = vi.mocked(useMultiDeviceTranscriber).mock.lastCall![0];
+    expect(passed.getSegmentVersion()).toBe(7);
   });
 
-  describe('다기기 녹음', () => {
-    const multiDeviceParams = {
-      ...params,
-      isMultiDeviceAllowed: true,
-      getSegmentVersion: () => 7,
-    };
-
-    it('다기기 녹음 플래그가 있을 때만 다기기 녹음을 고를 수 있다', () => {
-      const { result } = renderHook(() =>
-        useTranscriptRecorder(multiDeviceParams),
-      );
-
-      expect(result.current.supportedModes.MULTI_DEVICE).toBe(true);
-    });
-
-    it('공유 이벤트 version을 다기기 녹음에 넘긴다', () => {
-      renderHook(() => useTranscriptRecorder(multiDeviceParams));
-
-      const passed = vi.mocked(useMultiDeviceTranscriber).mock.lastCall![0];
-      expect(passed.getSegmentVersion()).toBe(7);
-    });
-
-    it('다기기 녹음으로 켜면 다기기 녹음만 켜고 그 상태와 녹음 세션을 보여준다', async () => {
-      const { result, rerender } = renderHook(() =>
-        useTranscriptRecorder(multiDeviceParams),
-      );
-
-      await act(() => result.current.enable('MULTI_DEVICE'));
-      vi.mocked(useMultiDeviceTranscriber).mockReturnValue({
-        ...multiDevice,
-        isEnabled: true,
-        session: { sessionKey: 'session-1', joinCode: 'join' },
-      });
-      rerender();
-
-      expect(multiDevice.enable).toHaveBeenCalledWith('ko-KR');
-      expect(soniox.enable).not.toHaveBeenCalled();
-      expect(rpc.enable).not.toHaveBeenCalled();
-      expect(result.current.sttMode).toBe('MULTI_DEVICE');
-      expect(result.current.isModeLocked).toBe(true);
-      expect(result.current.pendingCount).toBe(1);
-      expect(result.current.multiDeviceSession).toEqual({
-        sessionKey: 'session-1',
-        joinCode: 'join',
-      });
-    });
-
-    it('다른 방식으로 켜면 이 탭에 남은 다기기 녹음 세션을 지운다', async () => {
-      const { result } = renderHook(() =>
-        useTranscriptRecorder(multiDeviceParams),
-      );
-
-      await act(() => result.current.enable('SONIOX'));
-
-      expect(multiDevice.discard).toHaveBeenCalled();
-      expect(multiDevice.enable).not.toHaveBeenCalled();
-    });
-  });
-
-  it('크롬 음성 인식을 지원하지 않으면 Soniox 모드로 시작한다', () => {
-    vi.mocked(useDebateTranscriber).mockReturnValue({
-      ...rpc,
-      isSupported: false,
-    });
-
-    const { result } = renderHook(() => useTranscriptRecorder(params));
-
-    expect(result.current.sttMode).toBe('SONIOX');
-  });
-
-  it('Soniox 모드로 켜면 Soniox 녹음만 켜고 그 상태를 보여준다', async () => {
+  it('켜면 다기기 녹음을 켜고 그 상태와 녹음 세션을 보여준다', async () => {
     const { result, rerender } = renderHook(() =>
       useTranscriptRecorder(params),
     );
 
-    await act(() => result.current.enable('SONIOX'));
-    vi.mocked(useSonioxTranscriber).mockReturnValue({
-      ...soniox,
+    await act(() => result.current.enable());
+    vi.mocked(useMultiDeviceTranscriber).mockReturnValue({
+      ...multiDevice,
       isEnabled: true,
+      session: { sessionKey: 'session-1', joinCode: 'join' },
     });
     rerender();
 
-    expect(soniox.enable).toHaveBeenCalledTimes(1);
-    expect(rpc.enable).not.toHaveBeenCalled();
+    expect(multiDevice.enable).toHaveBeenCalledWith('ko-KR');
     expect(result.current).toMatchObject({
-      sttMode: 'SONIOX',
-      isModeLocked: true,
       isEnabled: true,
-      utteranceCount: 4,
-      pendingCount: 2,
-      failedCount: 1,
-    });
-  });
-
-  it('RPC 모드로 켜면 실시간 인식 상태를 보여주고 전사 대기는 없다', async () => {
-    const { result, rerender } = renderHook(() =>
-      useTranscriptRecorder(params),
-    );
-
-    await act(() => result.current.enable('RPC'));
-    vi.mocked(useDebateTranscriber).mockReturnValue({
-      ...rpc,
-      isEnabled: true,
-    });
-    rerender();
-
-    expect(rpc.enable).toHaveBeenCalledTimes(1);
-    expect(result.current).toMatchObject({
-      sttMode: 'RPC',
-      isModeLocked: true,
-      utteranceCount: 1,
-      pendingCount: 0,
+      pendingCount: 1,
       failedCount: 0,
     });
+    expect(result.current.multiDeviceSession).toEqual({
+      sessionKey: 'session-1',
+      joinCode: 'join',
+    });
   });
 
-  it('모드가 잠긴 뒤에는 다른 모드를 요청해도 시작한 모드로 켠다', async () => {
-    const { result, rerender } = renderHook(() =>
-      useTranscriptRecorder(params),
-    );
-    await act(() => result.current.enable('SONIOX'));
-    vi.mocked(useSonioxTranscriber).mockReturnValue({
-      ...soniox,
-      isEnabled: true,
-    });
-    rerender();
-
-    await act(() => result.current.enable('RPC'));
-
-    expect(rpc.enable).not.toHaveBeenCalled();
-    expect(soniox.enable).toHaveBeenCalledTimes(2);
-  });
-
-  it('끄면 모드 잠금이 풀려 다른 모드로 켤 수 있고 이전 모드의 기록은 버린다', async () => {
-    const { result, rerender } = renderHook(() =>
-      useTranscriptRecorder(params),
-    );
-    await act(() => result.current.enable('SONIOX'));
-    vi.mocked(useSonioxTranscriber).mockReturnValue({
-      ...soniox,
-      isEnabled: true,
-    });
-    rerender();
-    expect(result.current.isModeLocked).toBe(true);
-
-    act(() => {
-      result.current.disable();
-    });
-    vi.mocked(useSonioxTranscriber).mockReturnValue({ ...soniox });
-    rerender();
-    expect(result.current.isModeLocked).toBe(false);
-
-    await act(() => result.current.enable('RPC'));
-
-    expect(soniox.discard).toHaveBeenCalled();
-    expect(rpc.enable).toHaveBeenCalled();
-  });
-
-  it('다기기 녹음을 끄면 끝낸 세션의 참가 정보를 돌려준다', async () => {
+  it('끄면 끝낸 세션의 참가 정보를 돌려준다', async () => {
     const closed = { sessionKey: 'session-1', joinCode: 'join' };
     multiDevice.disable.mockReturnValueOnce(closed);
-    const { result } = renderHook(() =>
-      useTranscriptRecorder({ ...params, isMultiDeviceAllowed: true }),
-    );
-    await act(() => result.current.enable('MULTI_DEVICE'));
+    const { result } = renderHook(() => useTranscriptRecorder(params));
+    await act(() => result.current.enable());
 
     let returned: unknown;
     act(() => {
@@ -251,21 +86,63 @@ describe('STT 모드 선택 기록 훅', () => {
 
     expect(returned).toEqual(closed);
   });
+
+  it('시작 대기 중에 끄면 대기를 풀고, 늦게 끝난 이전 시작이 새 시작의 대기를 지우지 않는다', async () => {
+    const starts: (() => void)[] = [];
+    const pendingStart = () =>
+      new Promise<void>((resolve) => starts.push(resolve));
+    multiDevice.enable
+      .mockImplementationOnce(pendingStart)
+      .mockImplementationOnce(pendingStart);
+    const { result } = renderHook(() => useTranscriptRecorder(params));
+
+    let first!: Promise<void>;
+    act(() => {
+      first = result.current.enable();
+    });
+    expect(result.current.isPending).toBe(true);
+
+    act(() => {
+      result.current.disable();
+    });
+    expect(result.current.isPending).toBe(false);
+
+    act(() => {
+      void result.current.enable();
+    });
+    expect(multiDevice.enable).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      starts[0]();
+      await first;
+    });
+    expect(result.current.isPending).toBe(true);
+  });
+
+  it('테이블이 바뀌면 녹음을 버린다', () => {
+    const { rerender } = renderHook(
+      ({ tableId }) => useTranscriptRecorder({ ...params, tableId }),
+      { initialProps: { tableId: 7 } },
+    );
+
+    rerender({ tableId: 8 });
+
+    expect(multiDevice.discard).toHaveBeenCalledTimes(1);
+  });
 });
 
-it('UI 언어를 바꿔도 최초 기록 언어를 두 전사 방식에 유지한다', async () => {
-  vi.mocked(useDebateTranscriber).mockReturnValue({ ...rpc });
-  vi.mocked(useSonioxTranscriber).mockReturnValue({ ...soniox });
+it('UI 언어를 바꿔도 최초 기록 언어를 유지한다', async () => {
+  vi.mocked(useMultiDeviceTranscriber).mockReturnValue({ ...multiDevice });
   const { result, rerender } = renderHook(
     ({ lang }) => useTranscriptRecorder({ ...params, lang }),
     { initialProps: { lang: 'ko-KR' } },
   );
   await act(async () => {
-    await result.current.enable('RPC');
+    await result.current.enable();
   });
   rerender({ lang: 'en-US' });
-  expect(vi.mocked(useDebateTranscriber).mock.lastCall?.[0].lang).toBe('ko-KR');
-  expect(vi.mocked(useSonioxTranscriber).mock.lastCall?.[0].lang).toBe('ko-KR');
-  await act(() => result.current.enable('RPC'));
-  expect(rpc.enable).toHaveBeenLastCalledWith('ko-KR');
+  expect(vi.mocked(useMultiDeviceTranscriber).mock.lastCall?.[0].lang).toBe(
+    'ko-KR',
+  );
+  await act(() => result.current.enable());
+  expect(multiDevice.enable).toHaveBeenLastCalledWith('ko-KR');
 });

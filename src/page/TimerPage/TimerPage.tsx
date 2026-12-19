@@ -115,19 +115,13 @@ function TimerPageSession() {
   } = state;
   const timerType = data && data.table[index].boxType;
 
-  // 토론 기록: 타이머가 실행되는 동안의 발언을 현재 타임박스(자유토론은 현재 팀) 구간으로 기록한다.
-  // 기록을 켤 때 크롬 실시간 인식(RPC)과 Soniox 구간 배치 전사 중 하나를 고른다.
+  // 토론 기록: 타이머가 실행되는 동안 사회자·청중 기기가 현재 타임박스(자유토론은 현재 팀) 구간을 녹음한다(다기기 녹음).
   // 피쳐 플래그(TRANSCRIPT)를 부여받은 회원에게만 보여준다.
   const isMemberFlow = isLoggedIn() && !isGuestFlow();
   const { isEnabled: hasTranscriptFlag } = useFeatureFlag('TRANSCRIPT', {
     enabled: isMemberFlow,
   });
   const isTranscribeAvailable = isMemberFlow && hasTranscriptFlag;
-  // 다기기 녹음(MULTI_DEVICE_RECORDING) 플래그가 있으면 기록 방식에 청중 기기 녹음을 더한다.
-  const { isEnabled: hasMultiDeviceFlag } = useFeatureFlag(
-    'MULTI_DEVICE_RECORDING',
-    { enabled: isMemberFlow },
-  );
   const [pauseAdditionalRevision, setPauseAdditionalRevision] = useState(0);
   const { pauseTimer: pauseNormalTimer } = normalTimer;
   const { pauseTimer: pauseProsTimer } = timer1;
@@ -150,7 +144,6 @@ function TimerPageSession() {
     lang: toRecognitionLang(i18n.resolvedLanguage ?? i18n.language),
     canShare: IS_LIVE_SHARE_ENABLED && isMemberFlow && !!data,
     canTranscribe: isTranscribeAvailable && !!data,
-    canUseMultiDevice: isTranscribeAvailable && hasMultiDeviceFlag,
     stopTimers,
     isInputBlocked: isUseTooltipOpen || isLoginAndStoreOpen || login.isOpen,
     onSyncRequest: () => syncRequestHandlerRef.current(),
