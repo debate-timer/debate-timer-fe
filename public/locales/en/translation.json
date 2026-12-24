@@ -570,5 +570,18 @@
   "5분 줄이기": "Decrease by 5 minutes",
   "5분 늘리기": "Increase by 5 minutes",
   "작전 시간 조작부": "Prep Time controls",
-  "답변 시간 조작부": "Answer time controls"
+  "답변 시간 조작부": "Answer time controls",
+  "{{team}} 팀 작전 시간 선택": "Select {{team}} team for Prep Time",
+  "사용 중": "In use",
+  "선택 해제": "Deselect",
+  "사용 횟수": "Times used",
+  "누적 사용 시간": "Total time used",
+  "{{value}}회": "{{value}}×",
+  "회": "×",
+  "{{team}} 팀 사용 횟수": "{{team}} team times used",
+  "{{team}} 팀 사용 횟수 {{value}}회 수정": "Edit {{team}} team times used ({{value}})",
+  "{{team}} 팀 누적 사용 시간 분": "{{team}} team total time used, minutes",
+  "{{team}} 팀 누적 사용 시간 초": "{{team}} team total time used, seconds",
+  "{{team}} 팀 누적 사용 시간 {{minutes}}분 {{seconds}}초 수정": "Edit {{team}} team total time used ({{minutes}}m {{seconds}}s)",
+  "팀을 선택하면 사용 횟수와 누적 사용 시간이 기록됩니다 · 선택 없이도 사용할 수 있습니다": "Select a team to record its usage count and total time · You can also use it without selecting a team"
 }
