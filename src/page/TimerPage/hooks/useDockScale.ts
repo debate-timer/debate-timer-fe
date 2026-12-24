@@ -63,7 +63,7 @@ export function computeDockScale(input: DockScaleInput): DockScaleResult {
 
 /**
  * 도크 요소가 필요로 하는 가로 길이를 측정해 화면 크기 기준 배율과 아이콘 전용 여부를 반환하는 훅.
- * `measureRef`에는 주 도크와 양옆 보조 도크 표면을 담은 도크 배치 요소를 연결함.
+ * `measureRef`에는 도크 배치 요소(`TimerDockLayout`) 또는 그것을 감싼 요소를 연결함.
  * 아이콘 전용 배치로 바뀐 뒤에도 같은 기준(글자 포함 폭)으로 판단해 두 상태가 번갈아 바뀌지 않게 함.
  */
 export default function useDockScale(
@@ -84,7 +84,9 @@ export default function useDockScale(
     let fullWidth = 0;
 
     const measure = () => {
-      const [left, primary, right] = Array.from(element.children);
+      // 도크 배치(좌·주·우 세 칸) 요소. 감싼 요소를 넘겨도 안쪽 배치를 찾아 잼
+      const layout = element.querySelector('[role="region"]') ?? element;
+      const [left, primary, right] = Array.from(layout.children);
       const surfaceWidth = (slot: Element | undefined) =>
         (slot?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0;
       const primaryWidth =

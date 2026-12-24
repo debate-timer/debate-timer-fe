@@ -131,6 +131,8 @@ export default function TimeBasedTimerDock(props: TimeBasedTimerDockProps) {
         isAnswerTimeEnabled && (
           <DockButton
             label={t('답변 시간')}
+            // 토론 메뉴의 답변 시간 기능 켜기/끄기와 구분되는 이름
+            ariaLabel={t('답변 시간 타이머')}
             icon={<IoAlarmSharp className="size-5" aria-hidden="true" />}
             variant="sub"
             shortcut="Shift"

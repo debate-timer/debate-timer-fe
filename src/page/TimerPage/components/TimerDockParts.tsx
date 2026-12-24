@@ -27,10 +27,10 @@ const LAYOUT_CLASS =
   'grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-6';
 
 const PRIMARY_SURFACE_CLASS =
-  'inline-flex min-h-20 items-center gap-4 rounded-3xl border border-neutral-200 bg-white/95 px-5 py-2.5 shadow-lg backdrop-blur-xs';
+  'pointer-events-auto inline-flex min-h-20 items-center gap-4 rounded-3xl border border-neutral-200 bg-white/95 px-5 py-2.5 shadow-lg backdrop-blur-xs';
 
 const SUB_SURFACE_CLASS =
-  'inline-flex min-h-14 items-center gap-2 rounded-[18px] bg-neutral-100/92 px-2 py-1.5 shadow-[0_4px_10px_-4px_rgb(0_0_0/0.12)] backdrop-blur-xs';
+  'pointer-events-auto inline-flex min-h-14 items-center gap-2 rounded-[18px] bg-neutral-100/92 px-2 py-1.5 shadow-[0_4px_10px_-4px_rgb(0_0_0/0.12)] backdrop-blur-xs';
 
 const BUTTON_BASE_CLASS =
   'inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-2xl border px-4 text-ui-label whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:cursor-not-allowed motion-reduce:transition-none';
@@ -155,6 +155,8 @@ export function DockSeparator() {
 
 interface DockButtonProps {
   label: string;
+  /** 화면 글자와 다른 접근 가능한 이름이 필요할 때 (생략 시 `label`) */
+  ariaLabel?: string;
   icon: ReactNode;
   variant: DockButtonVariant;
   onClick: () => void;
@@ -172,6 +174,7 @@ interface DockButtonProps {
 export function DockButton(props: DockButtonProps) {
   const {
     label,
+    ariaLabel,
     icon,
     variant,
     onClick,
@@ -186,7 +189,7 @@ export function DockButton(props: DockButtonProps) {
     <WithShortcut shortcut={shortcut}>
       <button
         type="button"
-        aria-label={label}
+        aria-label={ariaLabel ?? label}
         aria-pressed={isPressed}
         aria-keyshortcuts={shortcut}
         disabled={disabled}

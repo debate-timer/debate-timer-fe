@@ -51,7 +51,7 @@ describe('일반 타이머 도크(NormalTimerDock)', () => {
         .map((button) => button.getAttribute('aria-label')),
     ).toEqual(['이전 차례', '타이머 초기화', '재생', '다음 차례']);
     expect(
-      within(right as HTMLElement).getByRole('button', { name: '답변 시간' }),
+      within(right as HTMLElement).getByRole('button', { name: '답변 시간 타이머' }),
     ).toBeInTheDocument();
   });
 
@@ -61,7 +61,7 @@ describe('일반 타이머 도크(NormalTimerDock)', () => {
     const region = screen.getByRole('region', { name: '일반 타이머 조작부' });
     expect(region.children).toHaveLength(3);
     expect(
-      screen.queryByRole('button', { name: '답변 시간' }),
+      screen.queryByRole('button', { name: '답변 시간 타이머' }),
     ).not.toBeInTheDocument();
     expect(region.children[2]).toBeEmptyDOMElement();
   });
@@ -69,10 +69,10 @@ describe('일반 타이머 도크(NormalTimerDock)', () => {
   it('답변 시간 버튼은 주 타이머가 정지해 있고 답변 시간이 꺼져 있으면 비활성화하고, 켜져 있으면 눌러서 정지·닫을 수 있다', async () => {
     const user = userEvent.setup();
     const { rerender, props } = renderNormalTimerDock();
-    expect(screen.getByRole('button', { name: '답변 시간' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '답변 시간 타이머' })).toBeDisabled();
 
     rerender(<NormalTimerDock {...props} isAnswerTimerActive />);
-    const answerButton = screen.getByRole('button', { name: '답변 시간' });
+    const answerButton = screen.getByRole('button', { name: '답변 시간 타이머' });
     expect(answerButton).toHaveAttribute('aria-pressed', 'true');
     await user.click(answerButton);
     expect(props.onToggleAnswerTimer).toHaveBeenCalledTimes(1);
