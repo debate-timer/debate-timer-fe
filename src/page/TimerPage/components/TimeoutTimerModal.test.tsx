@@ -482,6 +482,25 @@ describe('작전 시간 모달(TimeoutTimerModal)', () => {
       ).toBeDisabled();
     });
 
+    it('시간표의 팀 이름을 표시하고 진영 이름과 다르면 진영을 함께 표시한다', () => {
+      renderWithPortal({
+        isOpen: true,
+        onClose: vi.fn(),
+        teamNames: { PROS: '한빛', CONS: '반대' },
+      });
+
+      const prosCard = screen
+        .getByRole('button', { name: '한빛 팀 작전 시간 선택' })
+        .closest('div') as HTMLElement;
+      expect(within(prosCard).getByText('한빛 팀')).toBeInTheDocument();
+      expect(within(prosCard).getByText('찬성')).toBeInTheDocument();
+
+      const consCard = screen
+        .getByRole('button', { name: '반대 팀 작전 시간 선택' })
+        .closest('div') as HTMLElement;
+      expect(within(consCard).queryByText(/^반대$/)).not.toBeInTheDocument();
+    });
+
     it('기록된 사용 횟수와 누적 사용 시간을 팀별로 표시한다', () => {
       renderWithPortal({
         isOpen: true,
