@@ -39,7 +39,6 @@ function renderNormalTimer(
       item={item}
       teamName={teamName}
       answerTimer={null}
-      timeoutTimer={null}
     />,
   );
 }

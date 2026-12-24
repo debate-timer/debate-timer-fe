@@ -583,5 +583,14 @@
   "{{team}} 팀 누적 사용 시간 분": "{{team}} team total time used, minutes",
   "{{team}} 팀 누적 사용 시간 초": "{{team}} team total time used, seconds",
   "{{team}} 팀 누적 사용 시간 {{minutes}}분 {{seconds}}초 수정": "Edit {{team}} team total time used ({{minutes}}m {{seconds}}s)",
-  "팀을 선택하면 사용 횟수와 누적 사용 시간이 기록됩니다 · 선택 없이도 사용할 수 있습니다": "Select a team to record its usage count and total time · You can also use it without selecting a team"
+  "팀을 선택하면 사용 횟수와 누적 사용 시간이 기록됩니다 · 선택 없이도 사용할 수 있습니다": "Select a team to record its usage count and total time · You can also use it without selecting a team",
+  "답변 시간 {{seconds}}초": "Answer time {{seconds}}s",
+  "답변 시간 {{seconds}}초 정지됨": "Answer time {{seconds}}s, paused",
+  "타이머 조작부": "Timer controls",
+  "하단 도크": "Bottom dock",
+  "기존 배치": "Classic layout",
+  "도크 자동 숨기기": "Auto-hide dock",
+  "타이머가 흐르는 동안 5초간 마우스·터치 입력이 없으면 도크를 숨겨요": "Hides the dock after 5 seconds without mouse or touch input while the timer runs",
+  "이전": "Prev",
+  "종료": "End"
 }

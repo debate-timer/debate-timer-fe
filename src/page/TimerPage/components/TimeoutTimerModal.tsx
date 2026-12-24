@@ -162,6 +162,14 @@ const TEAM_TONE_CLASS: Record<TimeBasedStance, TeamToneClass> = {
   },
 };
 
+const STANCE_CHIP_CLASS =
+  'shrink-0 rounded-md px-1.5 py-0.5 text-xs font-semibold';
+
+const STANCE_CHIP_TONE: Record<TimeBasedStance, string> = {
+  PROS: 'bg-stance-blue/10 text-stance-blue',
+  CONS: 'bg-stance-red/10 text-stance-red',
+};
+
 const LIVE_BADGE_CLASS: Record<TimeBasedStance, string> = {
   PROS: 'bg-stance-blue text-white',
   CONS: 'bg-stance-red text-white',
@@ -526,6 +534,7 @@ function TimeoutTimerModalBody(props: TimeoutTimerModalBodyProps) {
 
   const renderTeamCard = (team: TimeBasedStance) => {
     const teamName = teamNames[team];
+    const stanceLabel = team === 'PROS' ? t('찬성') : t('반대');
     const tone = TEAM_TONE_CLASS[team];
     const isSelected = selectedTeam === team;
     const isLocked = isRunning;
@@ -562,9 +571,15 @@ function TimeoutTimerModalBody(props: TimeoutTimerModalBodyProps) {
                   ),
             )}
           />
-          <span className="text-ui-label text-neutral-900">
+          <span className="truncate text-ui-label text-neutral-900">
             {t('{{team}} 팀', { team: teamName })}
           </span>
+          {/* 팀 이름만으로 진영을 알 수 없을 때 진영을 함께 표시 */}
+          {teamName !== stanceLabel && (
+            <span className={clsx(STANCE_CHIP_CLASS, STANCE_CHIP_TONE[team])}>
+              {stanceLabel}
+            </span>
+          )}
           {isSelected && isRunning ? (
             <span
               className={clsx(

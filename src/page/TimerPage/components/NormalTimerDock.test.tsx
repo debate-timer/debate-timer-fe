@@ -1,16 +1,8 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetTooltipCoordinator } from '../../../components/Tooltip/tooltipCoordinator';
-import { Stance } from '../../../types/type';
 import NormalTimerDock, { type NormalTimerDockProps } from './NormalTimerDock';
-import { CENTERED_PRIMARY_DOCK_ROW_CLASS } from './timerDockStyles';
 
 function renderNormalTimerDock(overrides: Partial<NormalTimerDockProps> = {}) {
   const defaultProps: NormalTimerDockProps = {
@@ -18,19 +10,23 @@ function renderNormalTimerDock(overrides: Partial<NormalTimerDockProps> = {}) {
     isRunning: false,
     isAnswerTimeEnabled: true,
     isAnswerTimerActive: false,
-    isAdditionalTimerAvailable: true,
     isTimeoutOpen: false,
+    turn: {
+      isFirstRound: false,
+      isLastRound: false,
+      onPrev: vi.fn(),
+      onNext: vi.fn(),
+      onFinish: vi.fn(),
+    },
     onStart: vi.fn(),
     onPause: vi.fn(),
     onReset: vi.fn(),
     onToggleAnswerTimer: vi.fn(),
     onOpenTimeoutModal: vi.fn(),
   };
+  const props = { ...defaultProps, ...overrides };
 
-  return {
-    ...render(<NormalTimerDock {...defaultProps} {...overrides} />),
-    props: { ...defaultProps, ...overrides },
-  };
+  return { ...render(<NormalTimerDock {...props} />), props };
 }
 
 describe('일반 타이머 도크(NormalTimerDock)', () => {
@@ -40,309 +36,128 @@ describe('일반 타이머 도크(NormalTimerDock)', () => {
     resetTooltipCoordinator();
   });
 
-  it('좌측 작전 시간 서브 도크, 중앙 주 도크, 우측 답변 시간 서브 도크를 3개의 독립된 도크로 렌더링한다', () => {
-    renderNormalTimerDock({ className: 'custom-normal-dock' });
+  it('왼쪽 작전 시간 보조 도크, 가운데 주 도크(이전·초기화·재생·다음), 오른쪽 답변 시간 보조 도크로 배치한다', () => {
+    renderNormalTimerDock();
 
     const region = screen.getByRole('region', { name: '일반 타이머 조작부' });
-    expect(region).toHaveClass(
-      ...CENTERED_PRIMARY_DOCK_ROW_CLASS.split(' '),
-      'custom-normal-dock',
-    );
-
-    const toolbars = within(region).getAllByRole('toolbar');
-    const timeoutSubDock = within(region).getByRole('toolbar', {
-      name: '작전 시간 조작부',
-    });
-    const primaryDock = within(region).getByRole('toolbar', {
-      name: '주 타이머 조작부',
-    });
-    const answerSubDock = within(region).getByRole('toolbar', {
-      name: '답변 시간 조작부',
-    });
-
-    expect(toolbars).toEqual([timeoutSubDock, primaryDock, answerSubDock]);
-
-    expect(timeoutSubDock).toHaveAttribute('data-testid', 'timeout-sub-dock');
-    expect(timeoutSubDock).toHaveAttribute('data-dock-tier', 'sub');
-    expect(timeoutSubDock).toHaveClass('md:justify-self-end');
-
-    expect(primaryDock).toHaveAttribute('data-dock-tier', 'primary');
-    expect(primaryDock).toHaveClass('md:justify-self-center');
-
-    expect(answerSubDock).toHaveAttribute('data-testid', 'answer-sub-dock');
-    expect(answerSubDock).toHaveAttribute('data-dock-tier', 'sub');
-    expect(answerSubDock).toHaveClass('md:justify-self-start');
-
-    expect(timeoutSubDock).not.toContainElement(primaryDock);
-    expect(timeoutSubDock).not.toContainElement(answerSubDock);
-    expect(primaryDock).not.toContainElement(timeoutSubDock);
-    expect(primaryDock).not.toContainElement(answerSubDock);
-    expect(answerSubDock).not.toContainElement(timeoutSubDock);
-    expect(answerSubDock).not.toContainElement(primaryDock);
-
-    const timeoutButtons = within(timeoutSubDock).getAllByRole('button');
-    expect(timeoutButtons).toHaveLength(1);
-    expect(timeoutButtons[0]).toHaveAccessibleName('작전 시간');
-
-    const answerButtons = within(answerSubDock).getAllByRole('button');
-    expect(answerButtons).toHaveLength(1);
-    expect(answerButtons[0]).toHaveAccessibleName('답변 시간');
-  });
-
-  it('답변 시간 비활성화(isAnswerTimeEnabled=false) 또는 주 타이머 정지 상태에서도 답변 시간 버튼을 숨기지 않고 disabled로 유지하며, 팝오버 열림(isAnswerTimerActive=true) 상태에서는 클릭 시 onToggleAnswerTimer를 호출한다', async () => {
-    const user = userEvent.setup();
-    const handleToggleAnswerTimer = vi.fn();
-
-    const { rerender } = render(
-      <NormalTimerDock
-        stance="PROS"
-        isRunning
-        isAnswerTimeEnabled={false}
-        isAnswerTimerActive={false}
-        isAdditionalTimerAvailable
-        onStart={vi.fn()}
-        onPause={vi.fn()}
-        onReset={vi.fn()}
-        onToggleAnswerTimer={handleToggleAnswerTimer}
-        onOpenTimeoutModal={vi.fn()}
-      />,
-    );
-
-    const answerButton = screen.getByRole('button', { name: '답변 시간' });
-    expect(answerButton).toBeInTheDocument();
-    expect(answerButton).toBeDisabled();
-
-    await user.click(answerButton);
-    expect(handleToggleAnswerTimer).not.toHaveBeenCalled();
-
-    rerender(
-      <NormalTimerDock
-        stance="PROS"
-        isRunning={false}
-        isAnswerTimeEnabled
-        isAnswerTimerActive={false}
-        isAdditionalTimerAvailable
-        onStart={vi.fn()}
-        onPause={vi.fn()}
-        onReset={vi.fn()}
-        onToggleAnswerTimer={handleToggleAnswerTimer}
-        onOpenTimeoutModal={vi.fn()}
-      />,
-    );
+    const [left, primary, right] = Array.from(region.children);
 
     expect(
-      screen.getByRole('button', { name: '답변 시간' }),
+      within(left as HTMLElement).getByRole('button', { name: '작전 시간' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '답변 시간' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: '답변 시간' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-
-    await user.click(screen.getByRole('button', { name: '답변 시간' }));
-    expect(handleToggleAnswerTimer).not.toHaveBeenCalled();
-
-    rerender(
-      <NormalTimerDock
-        stance="PROS"
-        isRunning={false}
-        isAnswerTimeEnabled
-        isAnswerTimerActive
-        isAdditionalTimerAvailable
-        onStart={vi.fn()}
-        onPause={vi.fn()}
-        onReset={vi.fn()}
-        onToggleAnswerTimer={handleToggleAnswerTimer}
-        onOpenTimeoutModal={vi.fn()}
-      />,
-    );
-
-    const activeAnswerButton = screen.getByRole('button', {
-      name: '답변 시간',
-    });
-    expect(activeAnswerButton).toBeEnabled();
-    expect(activeAnswerButton).toHaveAttribute('aria-pressed', 'true');
-
-    await user.click(activeAnswerButton);
-    expect(handleToggleAnswerTimer).toHaveBeenCalledTimes(1);
-
-    rerender(
-      <NormalTimerDock
-        stance="PROS"
-        isRunning
-        isAnswerTimeEnabled
-        isAnswerTimerActive={false}
-        isAdditionalTimerAvailable
-        onStart={vi.fn()}
-        onPause={vi.fn()}
-        onReset={vi.fn()}
-        onToggleAnswerTimer={handleToggleAnswerTimer}
-        onOpenTimeoutModal={vi.fn()}
-      />,
-    );
-
-    const runningAnswerButton = screen.getByRole('button', {
-      name: '답변 시간',
-    });
-    expect(runningAnswerButton).toBeEnabled();
-    await user.click(runningAnswerButton);
-    expect(handleToggleAnswerTimer).toHaveBeenCalledTimes(2);
+    expect(
+      within(primary as HTMLElement)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['이전 차례', '타이머 초기화', '재생', '다음 차례']);
+    expect(
+      within(right as HTMLElement).getByRole('button', {
+        name: '답변 시간 타이머',
+      }),
+    ).toBeInTheDocument();
   });
 
-  it('보조 작전 시간 사용 불가(isAdditionalTimerAvailable=false) 상태에서도 작전 시간 버튼을 숨기지 않고 disabled로 유지하며 사용 가능 시 클릭하면 onOpenTimeoutModal을 호출한다', async () => {
+  it('답변 시간을 쓰지 않으면 오른쪽 보조 도크를 숨기고 주 도크 위치는 그대로 둔다', () => {
+    renderNormalTimerDock({ isAnswerTimeEnabled: false });
+
+    const region = screen.getByRole('region', { name: '일반 타이머 조작부' });
+    expect(region.children).toHaveLength(3);
+    expect(
+      screen.queryByRole('button', { name: '답변 시간 타이머' }),
+    ).not.toBeInTheDocument();
+    expect(region.children[2]).toBeEmptyDOMElement();
+  });
+
+  it('답변 시간 버튼은 주 타이머가 정지해 있고 답변 시간이 꺼져 있으면 비활성화하고, 켜져 있으면 눌러서 정지·닫을 수 있다', async () => {
     const user = userEvent.setup();
-    const handleOpenTimeoutModal = vi.fn();
+    const { rerender, props } = renderNormalTimerDock();
+    expect(
+      screen.getByRole('button', { name: '답변 시간 타이머' }),
+    ).toBeDisabled();
 
-    const { rerender } = render(
-      <NormalTimerDock
-        stance="CONS"
-        isRunning={false}
-        isAnswerTimeEnabled
-        isAnswerTimerActive={false}
-        isAdditionalTimerAvailable={false}
-        onStart={vi.fn()}
-        onPause={vi.fn()}
-        onReset={vi.fn()}
-        onToggleAnswerTimer={vi.fn()}
-        onOpenTimeoutModal={handleOpenTimeoutModal}
-      />,
-    );
-
-    const disabledTimeoutButton = screen.getByRole('button', {
-      name: '작전 시간',
+    rerender(<NormalTimerDock {...props} isAnswerTimerActive />);
+    const answerButton = screen.getByRole('button', {
+      name: '답변 시간 타이머',
     });
-    expect(disabledTimeoutButton).toBeInTheDocument();
-    expect(disabledTimeoutButton).toBeDisabled();
-    expect(disabledTimeoutButton).toHaveAttribute('aria-pressed', 'false');
+    expect(answerButton).toHaveAttribute('aria-pressed', 'true');
+    await user.click(answerButton);
+    expect(props.onToggleAnswerTimer).toHaveBeenCalledTimes(1);
+  });
 
-    await user.click(disabledTimeoutButton);
-    expect(handleOpenTimeoutModal).not.toHaveBeenCalled();
+  it('차례 이동 버튼은 짧은 글자(이전·다음·종료)로 표시하고 접근성 이름은 차례 이동·토론 종료로 유지한다', () => {
+    const { rerender, props } = renderNormalTimerDock();
+
+    expect(screen.getByRole('button', { name: '이전 차례' })).toHaveTextContent(
+      /^이전$/,
+    );
+    expect(screen.getByRole('button', { name: '다음 차례' })).toHaveTextContent(
+      /^다음$/,
+    );
 
     rerender(
       <NormalTimerDock
-        stance="CONS"
-        isRunning={false}
-        isAnswerTimeEnabled
-        isAnswerTimerActive={false}
-        isAdditionalTimerAvailable
-        isTimeoutOpen
-        onStart={vi.fn()}
-        onPause={vi.fn()}
-        onReset={vi.fn()}
-        onToggleAnswerTimer={vi.fn()}
-        onOpenTimeoutModal={handleOpenTimeoutModal}
+        {...props}
+        turn={{ ...props.turn, isLastRound: true }}
       />,
     );
-
-    const enabledTimeoutButton = screen.getByRole('button', {
-      name: '작전 시간',
-    });
-    expect(enabledTimeoutButton).toBeEnabled();
-    expect(enabledTimeoutButton).toHaveAttribute('aria-pressed', 'true');
-
-    await user.click(enabledTimeoutButton);
-    expect(handleOpenTimeoutModal).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: '토론 종료' })).toHaveTextContent(
+      /^종료$/,
+    );
   });
 
-  it.each<{ stance: Stance; expectedClass: string }>([
-    { stance: 'PROS', expectedClass: 'bg-stance-blue' },
-    { stance: 'CONS', expectedClass: 'bg-stance-red' },
-    { stance: 'NEUTRAL', expectedClass: 'bg-neutral-900' },
-  ])(
-    '진영($stance)에 맞는 주 도크 강조 색상을 적용한다',
-    ({ stance, expectedClass }) => {
-      renderNormalTimerDock({ stance, isRunning: false });
-
-      const playButton = screen.getByRole('button', { name: '재생' });
-      expect(playButton).toHaveClass(expectedClass);
-    },
-  );
-
-  it('실행 상태에 따라 주 도크 재생·일시정지·초기화 콜백과 단축키 툴팁(Space, R, Shift)이 동작한다', async () => {
+  it('첫 차례에서는 이전 차례를 비활성화하고 마지막 차례에서는 다음 차례 자리에 토론 종료를 둔다', async () => {
     const user = userEvent.setup();
-    const handleStart = vi.fn();
-    const handlePause = vi.fn();
-    const handleReset = vi.fn();
+    const turn = {
+      isFirstRound: true,
+      isLastRound: true,
+      onPrev: vi.fn(),
+      onNext: vi.fn(),
+      onFinish: vi.fn(),
+    };
+    renderNormalTimerDock({ turn });
 
-    const { rerender } = render(
-      <NormalTimerDock
-        stance="NEUTRAL"
-        isRunning={false}
-        isAnswerTimeEnabled
-        isAnswerTimerActive={false}
-        isAdditionalTimerAvailable
-        onStart={handleStart}
-        onPause={handlePause}
-        onReset={handleReset}
-        onToggleAnswerTimer={vi.fn()}
-        onOpenTimeoutModal={vi.fn()}
-      />,
-    );
+    expect(screen.getByRole('button', { name: '이전 차례' })).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: '다음 차례' }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '토론 종료' }));
+    expect(turn.onFinish).toHaveBeenCalledTimes(1);
+  });
 
-    const resetButton = screen.getByRole('button', { name: '타이머 초기화' });
-    const playButton = screen.getByRole('button', { name: '재생' });
-    const answerButton = screen.getByRole('button', { name: '답변 시간' });
+  it('재생·일시정지·초기화·작전 시간·차례 이동 콜백을 호출한다', async () => {
+    const user = userEvent.setup();
+    const { rerender, props } = renderNormalTimerDock();
+
+    await user.click(screen.getByRole('button', { name: '재생' }));
+    expect(props.onStart).toHaveBeenCalledTimes(1);
+    rerender(<NormalTimerDock {...props} isRunning />);
+    await user.click(screen.getByRole('button', { name: '일시정지' }));
+    expect(props.onPause).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: '타이머 초기화' }));
+    expect(props.onReset).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: '작전 시간' }));
+    expect(props.onOpenTimeoutModal).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: '이전 차례' }));
+    await user.click(screen.getByRole('button', { name: '다음 차례' }));
+    expect(props.turn.onPrev).toHaveBeenCalledTimes(1);
+    expect(props.turn.onNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('단축키가 있는 버튼에 마우스를 올리면 단축키만 툴팁으로 보여준다', async () => {
+    const user = userEvent.setup();
+    renderNormalTimerDock({ isRunning: true });
+
+    await user.hover(screen.getByRole('button', { name: '일시정지' }));
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent(/^Space$/);
+  });
+
+  it('좁은 화면용 아이콘 전용 배치에서도 버튼 이름을 접근성 이름으로 유지한다', () => {
+    renderNormalTimerDock({ isCompact: true });
+
     const timeoutButton = screen.getByRole('button', { name: '작전 시간' });
-
-    await user.click(resetButton);
-    expect(handleReset).toHaveBeenCalledTimes(1);
-
-    await user.click(playButton);
-    expect(handleStart).toHaveBeenCalledTimes(1);
-    expect(handlePause).not.toHaveBeenCalled();
-
-    fireEvent.pointerEnter(resetButton, { pointerType: 'mouse' });
-    let tooltip = screen.getByRole('tooltip');
-    expect(tooltip).toHaveTextContent('타이머 초기화');
-    expect(tooltip).toHaveTextContent('(R)');
-    fireEvent.pointerLeave(resetButton, { pointerType: 'mouse' });
-
-    fireEvent.pointerEnter(playButton, { pointerType: 'mouse' });
-    tooltip = screen.getByRole('tooltip');
-    expect(tooltip).toHaveTextContent('재생');
-    expect(tooltip).toHaveTextContent('(Space)');
-    fireEvent.pointerLeave(playButton, { pointerType: 'mouse' });
-
-    const answerWrapper = answerButton.parentElement as HTMLElement;
-    fireEvent.pointerEnter(answerWrapper, { pointerType: 'mouse' });
-    tooltip = screen.getByRole('tooltip');
-    expect(tooltip).toHaveTextContent('답변 시간');
-    expect(tooltip).toHaveTextContent('(Shift)');
-    fireEvent.pointerLeave(answerWrapper, { pointerType: 'mouse' });
-
-    fireEvent.pointerEnter(timeoutButton, { pointerType: 'mouse' });
-    const timeoutTooltip = screen
-      .getAllByText('작전 시간')
-      .map((element) => element.closest('[data-placement]'))
-      .find((element): element is HTMLElement => element !== null);
-    expect(timeoutTooltip).toBeInTheDocument();
-    expect(timeoutTooltip).toHaveTextContent('작전 시간');
-    expect(timeoutTooltip?.textContent).not.toContain('(');
-    fireEvent.pointerLeave(timeoutButton, { pointerType: 'mouse' });
-
-    rerender(
-      <NormalTimerDock
-        stance="NEUTRAL"
-        isRunning
-        isAnswerTimeEnabled
-        isAnswerTimerActive={false}
-        isAdditionalTimerAvailable
-        onStart={handleStart}
-        onPause={handlePause}
-        onReset={handleReset}
-        onToggleAnswerTimer={vi.fn()}
-        onOpenTimeoutModal={vi.fn()}
-      />,
+    expect(within(timeoutButton).queryByText('작전 시간')).toHaveClass(
+      'sr-only',
     );
-
-    const pauseButton = screen.getByRole('button', { name: '일시정지' });
-    await user.click(pauseButton);
-    expect(handlePause).toHaveBeenCalledTimes(1);
-
-    fireEvent.pointerEnter(pauseButton, { pointerType: 'mouse' });
-    tooltip = screen.getByRole('tooltip');
-    expect(tooltip).toHaveTextContent('일시정지');
-    expect(tooltip).toHaveTextContent('(Space)');
-    fireEvent.pointerLeave(pauseButton, { pointerType: 'mouse' });
   });
 });

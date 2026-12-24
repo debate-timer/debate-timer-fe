@@ -1,4 +1,4 @@
-import { type PropsWithChildren } from 'react';
+import { type PropsWithChildren, type ReactNode } from 'react';
 import { Stance, TimeBoxType } from '../../../types/type';
 import { MotionValue, useTransform, motion } from 'framer-motion';
 
@@ -13,6 +13,8 @@ interface CircularTimerProps {
   boxType?: TimeBoxType;
   strokeWidth?: number;
   className?: string;
+  /** 원 바깥 모서리에 겹쳐 그릴 요소 (예: 답변 시간 원형 게이지) */
+  overlay?: ReactNode;
 }
 
 export default function CircularTimer({
@@ -21,6 +23,7 @@ export default function CircularTimer({
   stance,
   boxType,
   className = 'w-[480px] h-[480px]',
+  overlay,
   children,
 }: PropsWithChildren<CircularTimerProps>) {
   const BASE_COLOR = '#D6D7D9'; // bg-default-disabled-hover
@@ -60,6 +63,7 @@ export default function CircularTimer({
       >
         {children}
       </div>
+      {overlay}
     </motion.div>
   );
 }

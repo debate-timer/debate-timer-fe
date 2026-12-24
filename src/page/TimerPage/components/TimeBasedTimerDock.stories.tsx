@@ -108,6 +108,14 @@ const meta: Meta<typeof TimeBasedTimerDock> = {
     isAnswerTimerActive: false,
     onSwitchCamp: fn(),
     onToggleAnswerTimer: fn(),
+    onOpenTimeoutModal: fn(),
+    turn: {
+      isFirstRound: false,
+      isLastRound: false,
+      onPrev: fn(),
+      onNext: fn(),
+      onFinish: fn(),
+    },
   },
   argTypes: {
     selectedStance: {

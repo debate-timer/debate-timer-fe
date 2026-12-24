@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   IoClose,
   IoGlobeOutline,
+  IoGridOutline,
   IoLogInOutline,
   IoLogOutOutline,
   IoOpenOutline,
@@ -25,6 +26,8 @@ import Button from '../Button/Button';
 import CustomRangeSlider from '../CustomRangeSlider/CustomRangeSlider';
 import DropdownMenu, { DropdownMenuItem } from '../DropdownMenu/DropdownMenu';
 import IconButton from '../IconButton/IconButton';
+import ToggleButton from '../ToggleButton/ToggleButton';
+import { TimerControlLayout } from '../../types/timerControl';
 
 const PANEL_CLASS =
   'relative flex max-h-[90dvh] w-[min(92vw,520px)] flex-col overflow-hidden rounded-[20px] bg-white text-ui-body text-neutral-900 shadow-xl outline-none';
@@ -64,6 +67,11 @@ export default function SettingsModal(props: SettingsModalProps) {
         ? i18n.language
         : 'ko';
   const volumeStep = Math.round(settings.volume * 10);
+  const timerControl = settings.timerControl;
+  const layoutOptions: DropdownMenuItem<TimerControlLayout>[] = [
+    { value: 'DOCK', label: t('하단 도크') },
+    { value: 'CLASSIC', label: t('기존 배치') },
+  ];
   const languageOptions: DropdownMenuItem<SupportedLang>[] = [
     { value: 'ko', label: t('한국어') },
     { value: 'en', label: t('English') },
@@ -262,6 +270,53 @@ export default function SettingsModal(props: SettingsModalProps) {
                         {volumeStep}
                       </output>
                     </div>
+                  </section>
+                  <section className="space-y-4 border-t border-neutral-200 pt-5">
+                    <h3 className="text-ui-label text-neutral-600">
+                      {t('타이머 화면')}
+                    </h3>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="flex items-center gap-2 text-ui-body text-neutral-900">
+                        <IoGridOutline
+                          className="size-5 shrink-0 text-neutral-500"
+                          aria-hidden="true"
+                        />
+                        {t('타이머 조작부')}
+                      </span>
+                      <DropdownMenu
+                        options={layoutOptions}
+                        selectedValue={timerControl.layout}
+                        aria-label={t('타이머 조작부')}
+                        className="w-40 shrink-0"
+                        onSelect={(layout) => {
+                          controller.change({ timerControl: { layout } });
+                          void controller.flush();
+                        }}
+                      />
+                    </div>
+                    {/* 자동 숨김은 도크에만 적용하므로 기존 배치에서는 숨김 (숨김 지연은 5초 고정) */}
+                    {timerControl.layout === 'DOCK' && (
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="flex min-w-0 flex-col">
+                          <span className="text-ui-body text-neutral-900">
+                            {t('도크 자동 숨기기')}
+                          </span>
+                          <span className="text-ui-caption text-neutral-500">
+                            {t(
+                              '타이머가 흐르는 동안 5초간 마우스·터치 입력이 없으면 도크를 숨겨요',
+                            )}
+                          </span>
+                        </span>
+                        <ToggleButton
+                          aria-label={t('도크 자동 숨기기')}
+                          isPressed={timerControl.autoHide}
+                          onPressedChange={(autoHide) => {
+                            controller.change({ timerControl: { autoHide } });
+                            void controller.flush();
+                          }}
+                        />
+                      </div>
+                    )}
                   </section>
                   {INQUIRY_LINKS.length > 0 && (
                     <section className="space-y-3 border-t border-neutral-200 pt-5">
