@@ -27,6 +27,7 @@ import TimerView from './components/TimerView';
 import TimerDockControls from './components/TimerDockControls';
 import TimeoutTimerModal from './components/TimeoutTimerModal';
 import { useAnswerTimer } from './hooks/useAnswerTimer';
+import useFitScale from './hooks/useFitScale';
 import { FirstUseToolTipModal } from './components/FirstUseToolTipModal';
 import { LoginAndStoreModal } from './components/LoginAndStoreModal';
 import { useTimerPageModal } from './hooks/useTimerPageModal';
@@ -143,6 +144,16 @@ function TimerPageSession() {
   const isDockLayout = timerControl.layout === 'DOCK';
   // DOCK에서 타이머 본문이 도크 높이만큼 비워 둘 하단 여백(px)
   const [dockReservedHeight, setDockReservedHeight] = useState(0);
+  // DOCK에서 타이머 본문을 헤더와 도크 사이 남은 공간에 최대한 채움
+  const timerAreaRef = useRef<HTMLDivElement | null>(null);
+  const timerContentRef = useRef<HTMLDivElement | null>(null);
+  const timerFit = useFitScale({
+    areaRef: timerAreaRef,
+    contentRef: timerContentRef,
+    reservedBottom: dockReservedHeight,
+    isEnabled: isDockLayout,
+    measureKey: `${Boolean(data)}-${index}`,
+  });
   const navigate = useNavigate();
   const syncRequestHandlerRef = useRef<() => void>(() => {});
   const controls = useDebateControls({
@@ -504,6 +515,7 @@ function TimerPageSession() {
           {isLoading && <LoadingIndicator />}
           {!isLoading && !isError && data && (
             <div
+              ref={timerAreaRef}
               inert={isInputBlocked}
               aria-disabled={isInputBlocked}
               className={clsx(
@@ -516,15 +528,36 @@ function TimerPageSession() {
               }
             >
               {/* 타이머 두 개 + ENTER 버튼 */}
-              <TimerView
-                state={state}
-                onEvent={handleTimerEvent}
-                answerTime={controls.answerTime}
-                isAnswerTimeEnabled={controls.isAnswerTimeEnabled}
-                answerTimerState={answerTimerState}
-                onClickAnswerTimer={handleClickAnswerTimer}
-                layout={timerControl.layout}
-              />
+              <div
+                style={
+                  isDockLayout && timerFit.width > 0
+                    ? {
+                        width: timerFit.width * timerFit.scale,
+                        height: timerFit.height * timerFit.scale,
+                      }
+                    : undefined
+                }
+              >
+                <div
+                  ref={timerContentRef}
+                  className={clsx(isDockLayout && 'w-max origin-top-left')}
+                  style={
+                    isDockLayout
+                      ? { transform: `scale(${timerFit.scale})` }
+                      : undefined
+                  }
+                >
+                  <TimerView
+                    state={state}
+                    onEvent={handleTimerEvent}
+                    answerTime={controls.answerTime}
+                    isAnswerTimeEnabled={controls.isAnswerTimeEnabled}
+                    answerTimerState={answerTimerState}
+                    onClickAnswerTimer={handleClickAnswerTimer}
+                    layout={timerControl.layout}
+                  />
+                </div>
+              </div>
               {isDockLayout && (
                 <TimerDockControls
                   state={state}
