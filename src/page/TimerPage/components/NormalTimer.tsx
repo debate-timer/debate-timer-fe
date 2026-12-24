@@ -29,8 +29,8 @@ interface NormalTimerProps {
   answerTimer: ReactNode;
   /** 원형 타이머 우상단에 겹쳐 표시할 답변 시간 원형 게이지 */
   answerBadge?: ReactNode;
-  /** 작전 시간 사용 버튼으로 여는 작전 시간 모달 */
-  timeoutTimer: ReactNode;
+  /** 본문 조작부(초기화·재생) 표시 여부. `DOCK` 레이아웃에서는 도크가 조작부를 대신하므로 숨김 */
+  showController?: boolean;
 }
 
 export default function NormalTimer({
@@ -40,7 +40,7 @@ export default function NormalTimer({
   teamName,
   answerTimer,
   answerBadge,
-  timeoutTimer,
+  showController = true,
 }: NormalTimerProps) {
   const { t } = useTranslation();
   const getSpeechTypeLabel = (value: string) => {
@@ -135,8 +135,6 @@ export default function NormalTimer({
             </button>
           )}
         </span>
-
-        {isAdditionalTimerAvailable && timeoutTimer}
       </span>
 
       {/* 우측 영역 */}
@@ -168,13 +166,15 @@ export default function NormalTimer({
         {answerTimer}
 
         {/* 조작부 */}
-        <TimerController
-          isRunning={isRunning}
-          onStart={startTimer}
-          onPause={pauseTimer}
-          onReset={() => resetTimer()}
-          stance={item.stance}
-        />
+        {showController && (
+          <TimerController
+            isRunning={isRunning}
+            onStart={startTimer}
+            onPause={pauseTimer}
+            onReset={() => resetTimer()}
+            stance={item.stance}
+          />
+        )}
       </span>
     </div>
   );

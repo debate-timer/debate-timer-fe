@@ -29,6 +29,8 @@ interface TimeBasedTimerProps {
   answerTimer: ReactNode;
   /** 원형 타이머 우상단에 겹쳐 표시할 답변 시간 원형 게이지 */
   answerBadge?: ReactNode;
+  /** 본문 조작부(초기화·재생) 표시 여부. `DOCK` 레이아웃에서는 도크가 조작부를 대신하므로 숨김 */
+  showController?: boolean;
 }
 
 export default function TimeBasedTimer({
@@ -39,6 +41,7 @@ export default function TimeBasedTimer({
   item,
   answerTimer,
   answerBadge,
+  showController = true,
 }: TimeBasedTimerProps) {
   const { t } = useTranslation();
   const {
@@ -194,13 +197,15 @@ export default function TimeBasedTimer({
       {answerTimer}
 
       {/* 조작부 */}
-      <TimerController
-        isRunning={isRunning}
-        onStart={startTimer}
-        onPause={pauseTimer}
-        onReset={resetCurrentTimer}
-        stance={prosCons}
-      />
+      {showController && (
+        <TimerController
+          isRunning={isRunning}
+          onStart={startTimer}
+          onPause={pauseTimer}
+          onReset={resetCurrentTimer}
+          stance={prosCons}
+        />
+      )}
     </div>
   );
 }

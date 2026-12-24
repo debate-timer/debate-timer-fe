@@ -12,6 +12,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import TimerPage from './TimerPage';
+import { setTimerControlLayoutForTest } from './testing/timerControlLayout';
 import { GlobalPortal } from '../../util/GlobalPortal';
 
 const START = vi.hoisted(() => vi.fn());
@@ -72,6 +73,7 @@ describe('타이머와 명시적 공유의 연결', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    setTimerControlLayoutForTest('CLASSIC');
     sessionStorage.clear();
     localStorage.setItem('isVisited', 'true');
     localStorage.setItem('accessToken', 'test-token');

@@ -15,6 +15,7 @@ import { GlobalPortal } from '../../util/GlobalPortal';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../mocks/server';
 import { ApiUrl } from '../../apis/endpoints';
+import { setTimerControlLayoutForTest } from './testing/timerControlLayout';
 
 function renderTimerPage(id = '5') {
   const queryClient = new QueryClient({
@@ -191,6 +192,7 @@ describe('TimerPage - 헤더 음소거 아이콘', () => {
 describe('기본 타이머의 토론 메뉴 연결', () => {
   beforeEach(() => {
     localStorage.clear();
+    setTimerControlLayoutForTest('CLASSIC');
     sessionStorage.clear();
     localStorage.setItem('isVisited', 'true');
     localStorage.setItem('accessToken', 'test-access-token');
@@ -246,6 +248,7 @@ describe('기본 타이머의 토론 메뉴 연결', () => {
 describe('타이머 종료·로그아웃 화면 연결', () => {
   beforeEach(() => {
     localStorage.clear();
+    setTimerControlLayoutForTest('CLASSIC');
     sessionStorage.clear();
     localStorage.setItem('isVisited', 'true');
   });
@@ -362,6 +365,7 @@ describe('작전 시간 모달 연결', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    setTimerControlLayoutForTest('CLASSIC');
     sessionStorage.clear();
     localStorage.setItem('isVisited', 'true');
     sessionStorage.setItem('DebateTableData', JSON.stringify(GUEST_TABLE));
@@ -447,6 +451,112 @@ describe('작전 시간 모달 연결', () => {
       screen.getByRole('button', {
         name: '반대 팀 누적 사용 시간 2분 5초 수정',
       }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('DOCK 레이아웃 연결', () => {
+  const DOCK_TABLE = {
+    id: -1,
+    info: {
+      name: '게스트',
+      agenda: '주제',
+      prosTeamName: '찬성',
+      consTeamName: '반대',
+    },
+    table: [
+      {
+        boxType: 'NORMAL',
+        stance: 'PROS',
+        speechType: '입론',
+        speaker: null,
+        bell: null,
+        time: 60,
+        timePerTeam: null,
+        timePerSpeaking: null,
+      },
+      {
+        boxType: 'TIME_BASED',
+        stance: 'NEUTRAL',
+        speechType: '자유토론',
+        speaker: null,
+        bell: null,
+        time: null,
+        timePerTeam: 120,
+        timePerSpeaking: 60,
+      },
+    ],
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    setTimerControlLayoutForTest('DOCK');
+    localStorage.setItem('isVisited', 'true');
+    sessionStorage.setItem('DebateTableData', JSON.stringify(DOCK_TABLE));
+  });
+
+  it('본문 조작부 대신 하단 도크로 재생·작전 시간·답변 시간·차례 이동을 조작한다', async () => {
+    const user = userEvent.setup();
+    renderTimerPage('guest');
+
+    const dock = await screen.findByRole('region', {
+      name: '일반 타이머 조작부',
+    });
+    expect(
+      screen.queryByRole('button', { name: '답변시간 타이머 시작' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '작전 시간 사용' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(within(dock).getByRole('button', { name: '재생' }));
+    await user.click(
+      within(dock).getByRole('button', { name: '답변 시간 타이머' }),
+    );
+    expect(
+      screen.getByRole('button', { name: /^답변 시간 \d+초$/ }),
+    ).toBeInTheDocument();
+
+    await user.click(within(dock).getByRole('button', { name: '작전 시간' }));
+    expect(
+      await screen.findByRole('dialog', { name: '작전 시간' }),
+    ).toBeInTheDocument();
+    expect(
+      within(dock).getByRole('button', { name: '재생' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '작전 시간 닫기' }));
+
+    await user.click(within(dock).getByRole('button', { name: '다음 차례' }));
+    expect(
+      await screen.findByRole('region', { name: '자유토론 타이머 조작부' }),
+    ).toBeInTheDocument();
+  });
+
+  it('자유토론은 본문 ENTER 버튼 없이 도크의 진영 전환으로 발언권을 넘기고 마지막 차례에 토론 종료를 둔다', async () => {
+    const user = userEvent.setup();
+    renderTimerPage('guest');
+
+    const normalDock = await screen.findByRole('region', {
+      name: '일반 타이머 조작부',
+    });
+    await user.click(
+      within(normalDock).getByRole('button', { name: '다음 차례' }),
+    );
+    const dock = await screen.findByRole('region', {
+      name: '자유토론 타이머 조작부',
+    });
+    expect(screen.queryByText('ENTER')).not.toBeInTheDocument();
+    expect(
+      within(dock).getByRole('button', { name: '반대 타이머 재생' }),
+    ).toBeDisabled();
+
+    await user.click(within(dock).getByRole('button', { name: '진영 전환' }));
+    expect(
+      within(dock).getByRole('button', { name: '반대 타이머 재생' }),
+    ).toBeEnabled();
+    expect(
+      within(dock).getByRole('button', { name: '토론 종료' }),
     ).toBeInTheDocument();
   });
 });
