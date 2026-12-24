@@ -5,7 +5,6 @@ import TimerController from './TimerController';
 import { Formatting } from '../../../util/formatting';
 import CircularTimer from './CircularTimer';
 import clsx from 'clsx';
-import CompactTimeoutTimer from './CompactTimeoutTimer';
 import useCircularTimerAnimation from '../hooks/useCircularTimerAnimation';
 import useBreakpoint from '../../../hooks/useBreakpoint';
 import { normalizeSpeechTypeKey } from '../../../util/speechType';
@@ -23,21 +22,22 @@ type NormalTimerInstance = {
 };
 
 interface NormalTimerProps {
-  pauseAdditionalRevision?: number;
   normalTimerInstance: NormalTimerInstance;
   isAdditionalTimerAvailable: boolean;
   item: TimeBoxInfo;
   teamName: string | null;
   answerTimer: ReactNode;
+  /** 작전 시간 사용 버튼으로 여는 작전 시간 모달 */
+  timeoutTimer: ReactNode;
 }
 
 export default function NormalTimer({
-  pauseAdditionalRevision,
   normalTimerInstance,
   isAdditionalTimerAvailable,
   item,
   teamName,
   answerTimer,
+  timeoutTimer,
 }: NormalTimerProps) {
   const { t } = useTranslation();
   const getSpeechTypeLabel = (value: string) => {
@@ -52,7 +52,6 @@ export default function NormalTimer({
     pauseTimer,
     resetTimer,
     handleChangeAdditionalTimer,
-    handleCloseAdditionalTimer,
   } = normalTimerInstance;
   const totalTime = timer ?? 0;
   const minute = Formatting.formatTwoDigits(
@@ -135,13 +134,7 @@ export default function NormalTimer({
           )}
         </span>
 
-        {isAdditionalTimerAvailable && isAdditionalTimerOn && (
-          <CompactTimeoutTimer
-            pauseRevision={pauseAdditionalRevision}
-            onClose={handleCloseAdditionalTimer}
-            className="mt-[56px]"
-          />
-        )}
+        {isAdditionalTimerAvailable && timeoutTimer}
       </span>
 
       {/* 우측 영역 */}

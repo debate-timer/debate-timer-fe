@@ -20,6 +20,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import DefaultLayout from '../../layout/defaultLayout/DefaultLayout';
 import { useTimerPageState } from './hooks/useTimerPageState';
 import { useTimerHotkey } from './hooks/useTimerHotkey';
+import useTimeoutUsage from './hooks/useTimeoutUsage';
 import useDebateTracking from './hooks/useDebateTracking';
 import RoundControlRow from './components/RoundControlRow';
 import TimerView from './components/TimerView';
@@ -92,6 +93,8 @@ function TimerPageSession() {
   } = useTimerPageModal(tableId);
 
   const state = useTimerPageState(tableId);
+  // 팀별 작전 시간 사용 기록은 라우트 ID(회원 시간표 ID 또는 guest)별로 토론 동안 유지함
+  const timeoutUsage = useTimeoutUsage(pathParams.id ?? '');
   // timer_started, debate_completed, debate_abandoned 관련 추적 상태를 관리한다.
   const { trackTimerStarted, trackDebateCompleted, updateProgress } =
     useDebateTracking();
@@ -463,6 +466,7 @@ function TimerPageSession() {
                 isAnswerTimeEnabled={controls.isAnswerTimeEnabled}
                 isInputBlocked={isInputBlocked}
                 pauseAdditionalRevision={pauseAdditionalRevision}
+                timeoutUsage={timeoutUsage}
               />
               {/* Round control buttons on the bottom side */}
               {data && (
