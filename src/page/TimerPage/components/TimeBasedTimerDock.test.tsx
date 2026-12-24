@@ -73,7 +73,9 @@ describe('자유토론 타이머 도크(TimeBasedTimerDock)', () => {
       '다음 차례',
     ]);
     expect(
-      within(right as HTMLElement).getByRole('button', { name: '답변 시간 타이머' }),
+      within(right as HTMLElement).getByRole('button', {
+        name: '답변 시간 타이머',
+      }),
     ).toBeInTheDocument();
   });
 
@@ -113,12 +115,16 @@ describe('자유토론 타이머 도크(TimeBasedTimerDock)', () => {
     const { rerender, props } = renderTimeBasedTimerDock({
       prosControl: createControl(true),
     });
-    expect(screen.getByRole('button', { name: '답변 시간 타이머' })).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: '답변 시간 타이머' }),
+    ).toBeEnabled();
 
     rerender(
       <TimeBasedTimerDock {...props} prosControl={createControl(false)} />,
     );
-    expect(screen.getByRole('button', { name: '답변 시간 타이머' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: '답변 시간 타이머' }),
+    ).toBeDisabled();
 
     rerender(<TimeBasedTimerDock {...props} isAnswerTimeEnabled={false} />);
     expect(
