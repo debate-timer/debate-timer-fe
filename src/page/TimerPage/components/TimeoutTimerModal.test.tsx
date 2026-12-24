@@ -437,6 +437,33 @@ describe('작전 시간 모달(TimeoutTimerModal)', () => {
       expect(elapsed).toBe(3);
     });
 
+    it('정지·재개를 반복해도 1초 미만 사용분을 모아 정수 초로 누적한다', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-03T12:00:00Z'));
+      const usageProps = createUsageProps();
+      renderWithPortal({ isOpen: true, onClose: vi.fn(), ...usageProps });
+
+      fireEvent.click(
+        screen.getByRole('button', { name: '찬성 팀 작전 시간 선택' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: '+1분' }));
+      for (let i = 0; i < 2; i += 1) {
+        fireEvent.click(screen.getByRole('button', { name: '작전 시간 재생' }));
+        act(() => {
+          vi.advanceTimersByTime(1900);
+        });
+        fireEvent.click(
+          screen.getByRole('button', { name: '작전 시간 일시정지' }),
+        );
+      }
+
+      const calls = vi.mocked(usageProps.onUsageElapse).mock.calls;
+      expect(calls.every(([, seconds]) => Number.isInteger(seconds))).toBe(
+        true,
+      );
+      expect(calls.reduce((sum, [, seconds]) => sum + seconds, 0)).toBe(3);
+    });
+
     it('작전 시간이 흐르는 동안에는 팀 선택을 바꿀 수 없다', () => {
       vi.useFakeTimers();
       renderWithPortal({ isOpen: true, onClose: vi.fn() });

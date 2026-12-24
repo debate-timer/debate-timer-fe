@@ -355,13 +355,13 @@ describe('작전 시간 타이머 훅', () => {
       act(() => {
         vi.advanceTimersByTime(1000);
       });
-      expect(totalElapsed(onElapse)).toBe(1);
+      expect(totalElapsed(onElapse)).toBeCloseTo(1);
 
       act(() => {
         vi.advanceTimersByTime(5000);
       });
       expect(result.current.timer).toBe(0);
-      expect(totalElapsed(onElapse)).toBe(3);
+      expect(totalElapsed(onElapse)).toBeCloseTo(3);
     });
 
     it('시간 가감과 정지 상태의 조정은 경과 시간으로 알리지 않는다', () => {
@@ -389,7 +389,7 @@ describe('작전 시간 타이머 훅', () => {
       });
 
       expect(result.current.timer).toBe(47);
-      expect(totalElapsed(onElapse)).toBe(3);
+      expect(totalElapsed(onElapse)).toBeCloseTo(3);
     });
 
     it('틱 사이에 일시정지해도 그 사이 흐른 시간을 빠뜨리지 않는다', () => {
@@ -410,7 +410,46 @@ describe('작전 시간 타이머 훅', () => {
       });
 
       expect(result.current.timer).toBe(8);
-      expect(totalElapsed(onElapse)).toBe(2);
+      expect(totalElapsed(onElapse)).toBeCloseTo(2.1);
+    });
+
+    it('정지와 재개를 반복해도 실제로 흐른 시간(소수 초 포함)을 모두 알린다', () => {
+      const onElapse = vi.fn();
+      const { result } = renderHook(() =>
+        useTimeoutTimer({ initialSeconds: 30, onElapse }),
+      );
+
+      for (let i = 0; i < 2; i += 1) {
+        act(() => {
+          result.current.startTimer();
+        });
+        act(() => {
+          vi.advanceTimersByTime(1900);
+        });
+        act(() => {
+          result.current.pauseTimer();
+        });
+      }
+
+      expect(totalElapsed(onElapse)).toBeCloseTo(3.8);
+    });
+
+    it('0초 도달이 틱보다 늦게 감지되어도 목표 시각 이후의 시간은 알리지 않는다', () => {
+      const onElapse = vi.fn();
+      const { result } = renderHook(() =>
+        useTimeoutTimer({ initialSeconds: 1, onElapse }),
+      );
+
+      act(() => {
+        result.current.startTimer();
+      });
+      act(() => {
+        vi.setSystemTime(Date.now() + 1500);
+        vi.advanceTimersByTime(200);
+      });
+
+      expect(result.current.timer).toBe(0);
+      expect(totalElapsed(onElapse)).toBeCloseTo(1);
     });
 
     it('콜백이 바뀌면 이후 경과 시간은 최신 콜백으로 알린다', () => {
@@ -432,8 +471,8 @@ describe('작전 시간 타이머 훅', () => {
         vi.advanceTimersByTime(1000);
       });
 
-      expect(totalElapsed(first)).toBe(1);
-      expect(totalElapsed(second)).toBe(1);
+      expect(totalElapsed(first)).toBeCloseTo(1);
+      expect(totalElapsed(second)).toBeCloseTo(1);
     });
   });
 });

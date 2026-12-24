@@ -40,7 +40,7 @@ export interface TimeoutTimerModalProps {
   teamNames: Record<TimeBasedStance, string>;
   /** 팀을 고른 채 재생할 때 호출 (모달을 연 동안 팀별 한 번만) */
   onUsageStart: (team: TimeBasedStance) => void;
-  /** 선택한 팀의 작전 시간이 실제로 흐른 초를 알림 */
+  /** 선택한 팀의 작전 시간이 실제로 흐른 시간을 정수 초 단위로 알림 (1초 미만은 모아 두었다가 알림) */
   onUsageElapse: (team: TimeBasedStance, seconds: number) => void;
   /** 사용자가 사용 횟수·누적 사용 시간을 직접 수정했을 때 호출 */
   onUsageEdit: (
@@ -182,6 +182,11 @@ function TimeoutTimerModalBody(props: TimeoutTimerModalBodyProps) {
   const editRef = useRef<HTMLSpanElement | null>(null);
   // 모달을 연 동안 이미 사용 횟수를 올린 팀 (닫으면 Body가 언마운트되어 초기화됨)
   const countedTeamsRef = useRef(new Set<TimeBasedStance>());
+  // 팀별로 아직 1초가 차지 않은 실제 사용 시간(초). 정수 초가 모일 때마다 누적 사용 시간에 더함
+  const pendingSecondsRef = useRef<Record<TimeBasedStance, number>>({
+    PROS: 0,
+    CONS: 0,
+  });
 
   const [selectedTeam, setSelectedTeam] = useState<TimeBasedStance | null>(
     null,
@@ -195,8 +200,17 @@ function TimeoutTimerModalBody(props: TimeoutTimerModalBodyProps) {
       initialSeconds,
       pauseRevision,
       onElapse: (seconds) => {
-        if (selectedTeam) {
-          onUsageElapse(selectedTeam, seconds);
+        if (!selectedTeam) {
+          return;
+        }
+
+        const pending = pendingSecondsRef.current[selectedTeam] + seconds;
+        // 부동소수 오차로 1초가 0.9999…초로 남지 않도록 보정해 정수 초만 넘김
+        const wholeSeconds = Math.floor(pending + 1e-6);
+        pendingSecondsRef.current[selectedTeam] = pending - wholeSeconds;
+
+        if (wholeSeconds > 0) {
+          onUsageElapse(selectedTeam, wholeSeconds);
         }
       },
     });
