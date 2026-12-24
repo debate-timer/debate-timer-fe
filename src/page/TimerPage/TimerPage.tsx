@@ -152,7 +152,8 @@ function TimerPageSession() {
     contentRef: timerContentRef,
     reservedBottom: dockReservedHeight,
     isEnabled: isDockLayout,
-    measureKey: `${Boolean(data)}-${index}`,
+    // 재조회 중 본문이 사라졌다 다시 생기면 새 본문을 다시 연결해 잼
+    measureKey: `${!isLoading && !isError && Boolean(data)}-${index}`,
   });
   const navigate = useNavigate();
   const syncRequestHandlerRef = useRef<() => void>(() => {});
