@@ -1,0 +1,127 @@
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
+
+/** 도크 배율의 기준 화면 크기 */
+const BASE_WIDTH = 1440;
+const BASE_HEIGHT = 900;
+const MIN_SCALE = 0.75;
+const MAX_SCALE = 1.6;
+/** 화면 폭을 넘을 때 더 줄일 수 있는 최소 배율 */
+const MIN_FIT_SCALE = 0.6;
+/** 도크 좌우에 남길 여백 합(px) */
+const HORIZONTAL_GUTTER = 32;
+
+interface DockScaleInput {
+  /** 화면 너비·높이(px) */
+  width: number;
+  height: number;
+  /** 배율을 적용하기 전 도크가 필요로 하는 가로 길이(px). 0이면 아직 측정 전 */
+  neededWidth: number;
+}
+
+export interface DockScaleResult {
+  /** 도크에 적용할 배율 */
+  scale: number;
+  /** 최소 배율로도 넘쳐 보조 버튼 글자를 숨겨야 하는지 */
+  isCompact: boolean;
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * 화면 크기에 맞춘 도크 배율을 계산함.
+ * 1440×900에서 1배로 두고 `min(가로/1440, 세로/900)`을 0.75~1.6배로 제한함.
+ * 그 배율로 화면 폭을 넘으면 0.6배까지 줄이고, 그래도 넘치면 아이콘 전용 배치(`isCompact`)를 요청함.
+ */
+export function computeDockScale(input: DockScaleInput): DockScaleResult {
+  const { width, height, neededWidth } = input;
+  const baseScale = clamp(
+    Math.min(width / BASE_WIDTH, height / BASE_HEIGHT),
+    MIN_SCALE,
+    MAX_SCALE,
+  );
+
+  if (neededWidth <= 0) {
+    return { scale: baseScale, isCompact: false };
+  }
+
+  const available = width - HORIZONTAL_GUTTER;
+
+  if (neededWidth * baseScale <= available) {
+    return { scale: baseScale, isCompact: false };
+  }
+
+  const fitScale = available / neededWidth;
+
+  if (fitScale >= MIN_FIT_SCALE) {
+    return { scale: fitScale, isCompact: false };
+  }
+
+  return { scale: MIN_FIT_SCALE, isCompact: true };
+}
+
+/**
+ * 도크 요소가 필요로 하는 가로 길이를 측정해 화면 크기 기준 배율과 아이콘 전용 여부를 반환하는 훅.
+ * `measureRef`에는 주 도크와 양옆 보조 도크 표면을 담은 도크 배치 요소를 연결함.
+ * 아이콘 전용 배치로 바뀐 뒤에도 같은 기준(글자 포함 폭)으로 판단해 두 상태가 번갈아 바뀌지 않게 함.
+ */
+export default function useDockScale(
+  measureRef: RefObject<HTMLElement | null>,
+): DockScaleResult {
+  const [result, setResult] = useState<DockScaleResult>({
+    scale: 1,
+    isCompact: false,
+  });
+  const isCompactRef = useRef(false);
+
+  useLayoutEffect(() => {
+    const element = measureRef.current;
+    if (!element) {
+      return;
+    }
+
+    let fullWidth = 0;
+
+    const measure = () => {
+      const [left, primary, right] = Array.from(element.children);
+      const surfaceWidth = (slot: Element | undefined) =>
+        (slot?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0;
+      const primaryWidth =
+        (primary as HTMLElement | undefined)?.offsetWidth ?? 0;
+      const sideWidth = Math.max(surfaceWidth(left), surfaceWidth(right));
+      // 1fr auto 1fr 배치에서 주 도크를 가운데 두려면 양쪽에 더 넓은 보조 도크만큼의 폭이 필요함
+      const neededWidth = primaryWidth + sideWidth * 2 + 48;
+
+      // 아이콘 전용 배치에서는 글자가 빠진 폭이 재지므로, 글자를 포함한 마지막 폭으로 계속 판단함
+      if (!isCompactRef.current) {
+        fullWidth = neededWidth;
+      }
+
+      setResult((current) => {
+        const next = computeDockScale({
+          width: window.innerWidth,
+          height: window.innerHeight,
+          neededWidth: fullWidth || neededWidth,
+        });
+        isCompactRef.current = next.isCompact;
+        return current.scale === next.scale &&
+          current.isCompact === next.isCompact
+          ? current
+          : next;
+      });
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    window.addEventListener('resize', measure);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [measureRef]);
+
+  return result;
+}
