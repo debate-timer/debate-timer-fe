@@ -229,6 +229,127 @@ describe('useAudienceShareState', () => {
     }
   });
 
+  it('SYNC로 받은 타임박스 시간 설정을 불러온 시간표에 덮어쓴다', () => {
+    setSocketState({
+      isConnected: true,
+      latestMessage: {
+        eventType: 'SYNC',
+        data: {
+          timerType: 'NORMAL',
+          sequence: 1,
+          remainingTime: 30,
+          isRunning: true,
+          time: 60,
+        },
+      },
+    });
+
+    const { result } = renderHook(() =>
+      useAudienceShareState(1, { table: normalTable }),
+    );
+
+    expect(result.current.table?.[0]).toBe(normalTable[0]);
+    expect(result.current.table?.[1]).toEqual({ ...normalTable[1], time: 60 });
+  });
+
+  it('시간 설정이 없는 SYNC는 불러온 시간표를 그대로 쓴다', () => {
+    setSocketState({
+      isConnected: true,
+      latestMessage: {
+        eventType: 'SYNC',
+        data: {
+          timerType: 'NORMAL',
+          sequence: 1,
+          remainingTime: 30,
+          isRunning: true,
+        },
+      },
+    });
+
+    const { result } = renderHook(() =>
+      useAudienceShareState(1, { table: normalTable }),
+    );
+
+    expect(result.current.table).toBe(normalTable);
+  });
+
+  it('시간 설정이 없는 SYNC는 마지막으로 받은 시간 설정을 유지한다', () => {
+    setSocketState({
+      isConnected: true,
+      latestMessage: {
+        eventType: 'SYNC',
+        data: {
+          timerType: 'NORMAL',
+          sequence: 1,
+          remainingTime: 30,
+          isRunning: true,
+          time: 60,
+        },
+        version: 1,
+      },
+    });
+
+    const { result, rerender } = renderHook(() =>
+      useAudienceShareState(1, { table: normalTable }),
+    );
+
+    setSocketState({
+      isConnected: true,
+      latestMessage: {
+        eventType: 'SYNC',
+        data: {
+          timerType: 'NORMAL',
+          sequence: 1,
+          remainingTime: 25,
+          isRunning: true,
+        },
+        version: 2,
+      },
+    });
+    rerender();
+
+    expect(result.current.table?.[1]).toEqual({ ...normalTable[1], time: 60 });
+  });
+
+  it('SYNC로 받은 시간 설정은 이후 RESET에도 쓴다', () => {
+    setSocketState({
+      isConnected: true,
+      latestMessage: {
+        eventType: 'SYNC',
+        data: {
+          timerType: 'NORMAL',
+          sequence: 1,
+          remainingTime: 30,
+          isRunning: true,
+          time: 60,
+        },
+        version: 1,
+      },
+    });
+
+    const { result, rerender } = renderHook(() =>
+      useAudienceShareState(1, { table: normalTable }),
+    );
+
+    setSocketState({
+      isConnected: true,
+      latestMessage: {
+        eventType: 'RESET',
+        data: { timerType: 'NORMAL', sequence: 1, remainingTime: 60 },
+        version: 2,
+      },
+    });
+    rerender();
+
+    expect(result.current.status).toBe('displaying');
+    if (
+      result.current.status === 'displaying' &&
+      result.current.displayData.timerType === 'NORMAL'
+    ) {
+      expect(result.current.displayData.singleTime).toBe(60);
+    }
+  });
+
   it('RESET 이벤트는 현재 순서의 전체 시간으로 되돌린다', () => {
     setSocketState({
       isConnected: true,

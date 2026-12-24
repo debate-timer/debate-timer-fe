@@ -4,11 +4,15 @@ import PropsAndConsTitle from '../../components/ProsAndConsTitle/PropsAndConsTit
 import { useNavigate, useParams } from 'react-router-dom';
 import HeaderDebateInfo from '../../layout/components/header/HeaderDebateInfo';
 import usePatchDebateTable from '../../hooks/mutations/usePatchDebateTable';
-import { useGetDebateTableData } from '../../hooks/query/useGetDebateTableData';
+import {
+  canFetchDebateTable,
+  useGetDebateTableData,
+} from '../../hooks/query/useGetDebateTableData';
 import TimeBox from '../../components/TimeBox/TimeBox';
 import { useTableShare } from '../../hooks/useTableShare';
 import { CoinState, StanceToString } from '../../types/type';
 import { isGuestFlow } from '../../util/sessionStorage';
+import { clearTimeoutUsage } from '../../util/timeoutUsage';
 import DTShare from '../../components/icons/Share';
 import DTDebate from '../../components/icons/Debate';
 import DTEdit from '../../components/icons/Edit';
@@ -68,10 +72,14 @@ export default function TableOverviewPage() {
   // 공유 모달 열기와 링크 생성 로직을 함께 제공한다.
   const { openShareModal, TableShareModal } = useTableShare(tableId);
   const isLoading = isFetching || isRefetching;
-  const isError = isFetchError || isRefetchError;
+  // 잘못된 ID는 조회 자체를 하지 않으므로 오류 화면으로 안내함
+  const isError =
+    isFetchError || isRefetchError || !canFetchDebateTable(tableId);
 
   // 토론 시작하기 핸들러
   const handleStartDebate = () => {
+    // 시간표에서 토론을 새로 시작하므로 이전 진행의 팀별 작전 시간 사용 기록을 비움
+    clearTimeoutUsage(id ?? '');
     if (isGuestFlow()) {
       navigate(buildLangPath('/table/customize/guest', lang));
     } else {

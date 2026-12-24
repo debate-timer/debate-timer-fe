@@ -12,7 +12,7 @@
 
 ### 정책·도메인 위키
 
-[위키](wiki/README.md)는 기능의 목적·개념·관계·제품 정책과 사용 예시를 연결함. 기능 문서는 `docs/wiki/feature/{기능}.md`에 작성함. 현재 기능 목록은 위키 안내에서 찾으며, 타이머 진행과 [전역 설정](wiki/feature/settings.md)의 정책·근거·현재 구현 차이를 문서화했음. 전역 설정에는 MP-02에서 확정한 보완 정책과 일반 화면 연결·후속 작업 경계를 구분했음. [토론 메뉴와 진행 수명](wiki/feature/debate-controls.md)은 MP-03의 승인된 중단·초안 폐기 정책과 MP-04의 실제 화면 연결 경계를 소유함. [헤더와 탐색](wiki/feature/navigation.md)은 역할별 헤더·새 경로·로그인 복귀·청중 완료 정보 정책을 소유함.
+[위키](wiki/README.md)는 기능의 목적·개념·관계·제품 정책과 사용 예시를 연결함. 기능 문서는 `docs/wiki/feature/{기능}.md`에 작성함. 현재 기능 목록은 위키 안내에서 찾으며, 타이머 진행, [타이머 조작부 레이아웃](wiki/feature/timer-control-layout.md)(`CLASSIC`·`DOCK` 공존과 도크·보조 타이머 목표 정책), [전역 설정](wiki/feature/settings.md)의 정책·근거·현재 구현 차이를 문서화했음. 전역 설정에는 MP-02에서 확정한 보완 정책, 도크 조작부 설정 확장 목표, 일반 화면 연결·후속 작업 경계를 구분했음. [토론 메뉴와 진행 수명](wiki/feature/debate-controls.md)은 MP-03의 승인된 중단·초안 폐기 정책과 MP-04의 실제 화면 연결 경계를 소유함. [헤더와 탐색](wiki/feature/navigation.md)은 역할별 헤더·새 경로·로그인 복귀·청중 완료 정보 정책을 소유함.
 
 | 문서                                                          | 읽을 때                                                |
 | ------------------------------------------------------------- | ------------------------------------------------------ |
@@ -84,8 +84,8 @@ CI·개발·미리보기·생산·Storybook의 Node 설정은 [workflow](../.git
 
 | 문서                                            | 읽을 때                                           |
 | ----------------------------------------------- | ------------------------------------------------- |
-| [코드 리뷰](workflows/dt-fe-code-review.md)     | PR·브랜치·diff를 검토하고 보고서를 작성할 때      |
-| [일반 PR 생성](workflows/dt-fe-pull-request.md) | 작업 브랜치에서 `develop`으로 PR을 준비·생성할 때 |
+| [코드 리뷰](workflows/dt-fe-code-review.md)     | 독립 리뷰를 수행하고 커밋별 파일 수와 최종 diff를 확인할 때 |
+| [일반 PR 생성](workflows/dt-fe-pull-request.md) | `develop` 대상 PR을 준비하고 `npm run pr:capture`로 촬영·첨부할 때 |
 
 ## 6. 작업별 필수 읽기와 갱신
 

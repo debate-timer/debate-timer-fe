@@ -130,3 +130,29 @@ describe('비회원 테이블 개요 페이지 - 세션 데이터 유실', () =>
     expect(screen.queryByText(SAMPLE_TABLE_DATA.info.name)).toBeNull();
   });
 });
+
+describe('회원 테이블 개요 페이지 - 잘못된 테이블 ID', () => {
+  const requestedUrls: string[] = [];
+  const onRequestStart = ({ request }: { request: Request }) => {
+    requestedUrls.push(request.url);
+  };
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    requestedUrls.length = 0;
+    server.events.on('request:start', onRequestStart);
+  });
+
+  afterEach(() => {
+    server.events.removeListener('request:start', onRequestStart);
+  });
+
+  it('게스트 세션 없이 숫자가 아닌 ID로 진입하면 서버 조회 없이 오류 화면을 보여준다', async () => {
+    renderWithRouter('/overview/customize/abc');
+
+    await screen.findByText('다시 시도하기');
+    expect(
+      requestedUrls.filter((url) => url.includes('/table/customize/')),
+    ).toEqual([]);
+  });
+});

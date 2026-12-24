@@ -7,7 +7,10 @@ import TimeBoxStep from './components/TimeBoxStep/TimeBoxStep';
 import { useSearchParams } from 'react-router-dom';
 import { useMemo } from 'react';
 import { DebateInfo, TimeBoxInfo } from '../../types/type';
-import { useGetDebateTableData } from '../../hooks/query/useGetDebateTableData';
+import {
+  canFetchDebateTable,
+  useGetDebateTableData,
+} from '../../hooks/query/useGetDebateTableData';
 import ErrorIndicator from '../../components/ErrorIndicator/ErrorIndicator';
 import { isGuestFlow } from '../../util/sessionStorage';
 import useBeforeUnloadGuard from '../../hooks/useBeforeUnloadGuard';
@@ -66,7 +69,11 @@ export default function TableCompositionPage() {
   }, [mode, data]);
 
   // Declare constants to handle async request
-  const isError = mode === 'add' ? false : isFetchError || isRefetchError;
+  // 조회할 수 없는 ID는 조회 자체를 하지 않으므로 오류 화면으로 안내함
+  const isError =
+    mode === 'add'
+      ? false
+      : isFetchError || isRefetchError || !canFetchDebateTable(tableId);
   const isLoading = mode === 'add' ? false : isFetching || isRefetching;
 
   const {

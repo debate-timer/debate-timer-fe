@@ -1,5 +1,5 @@
 import { TimerDataPayload, TimerEventTypes } from '../../apis/sockets/type';
-import { TimeBasedStance, TimeBoxType } from '../../types/type';
+import { TimeBasedStance, TimeBoxInfo, TimeBoxType } from '../../types/type';
 
 interface BuildTimerPayloadForShareParams {
   eventType: TimerEventTypes;
@@ -10,6 +10,8 @@ interface BuildTimerPayloadForShareParams {
   isCurrentTimerRunning: boolean;
   prosTotalTime: number | null;
   consTotalTime: number | null;
+  /** 현재 타임박스. `SYNC`에서 청중이 수정된 시간표를 반영하도록 시간 설정을 함께 보낼 때 사용 */
+  timeBox?: TimeBoxInfo;
 }
 
 /**
@@ -48,12 +50,18 @@ export function buildTimerPayloadForShare({
   isCurrentTimerRunning,
   prosTotalTime,
   consTotalTime,
+  timeBox,
 }: BuildTimerPayloadForShareParams): TimerDataPayload | null {
   if (remainingTime === null) {
     return null;
   }
 
   const isRunning = resolveIsRunning(eventType, isCurrentTimerRunning);
+  // 청중은 시간표를 처음 한 번만 불러오므로, 사회자가 수정한 시간표를 SYNC로 알려준다
+  const syncedTimeBox =
+    eventType === 'SYNC' && timeBox?.boxType === timerType
+      ? timeBox
+      : undefined;
 
   if (timerType === 'NORMAL') {
     return {
@@ -61,6 +69,7 @@ export function buildTimerPayloadForShare({
       sequence,
       remainingTime,
       isRunning,
+      ...(syncedTimeBox?.time != null && { time: syncedTimeBox.time }),
     };
   }
 
@@ -84,5 +93,9 @@ export function buildTimerPayloadForShare({
     isRunning,
     ...(prosTotalTime !== null && { prosRemainingTime: prosTotalTime }),
     ...(consTotalTime !== null && { consRemainingTime: consTotalTime }),
+    ...(syncedTimeBox?.timePerTeam != null && {
+      timePerTeam: syncedTimeBox.timePerTeam,
+      timePerSpeaking: syncedTimeBox.timePerSpeaking,
+    }),
   };
 }

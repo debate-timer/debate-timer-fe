@@ -18,7 +18,18 @@ PR 작성 전에 **`dt-fe-code-review` 스킬을 먼저 호출**하고 [코드 �
 
 `npx vitest run`, `npm run lint`, `npm run build`를 실행하고 각 종료 상태와 핵심 결과를 기록함. 실패한 검증이 있으면 PR을 중단하고 원인과 보완 방법을 제시함. 실행 불가 항목은 이유, 수동 실행 명령과 확인할 동작을 제시하고 사용자 결정을 기다림. CI에서 빠진 중요한 검증도 PR의 `로컬 리뷰 결과`에 수동 실행 명령과 확인 동작을 적음.
 
-미커밋 변경을 커밋해야 하면 포함·제외 파일과 커밋 단위를 사용자에게 보여주고 승인을 받은 뒤 커밋함. `review-report-yyyy-mm-dd.md`와 `PR.md`는 로컬 산출물로 유지하고 커밋·push에서 제외함. 커밋 전 실제 브랜치와 staging을 다시 확인함. 커밋 후에는 PR에 들어갈 `develop...HEAD` 변경 범위를 다시 확인함.
+미커밋 변경을 커밋해야 하면 포함·제외 파일과 커밋 단위를 사용자에게 보여주고 승인을 받은 뒤 커밋함. `review-report-yyyy-mm-dd.md`, `PR.md`, `.pr-artifacts/`는 로컬 산출물로 유지하고 커밋·push에서 제외함. 커밋 전 실제 브랜치와 staging을 확인하고 [커밋당 변경 파일 수](dt-fe-code-review.md#커밋당-변경-파일-수)를 적용함. 커밋 후 실제 PR diff가 검토한 범위와 같은지 확인함. 이후 커밋이나 병합으로 내용이 바뀌면 새 diff와 연결된 흐름을 재검토함. 기존 커밋 재작성과 강제 push에는 해당 작업에 대한 별도 승인이 필요함.
+
+## 화면 촬영
+
+레이아웃, 반응형 배치, 모달·팝오버, 오류·빈 상태처럼 화면으로 차이를 확인할 수 있는 변경을 촬영함. 변경 전후를 비교할 때는 기준 버전을 별도 로컬 작업 디렉터리에서 실행하고 데이터·언어·화면 크기를 맞춤. 기준 버전에 해당 상태가 없거나 새 화면이면 변경 후 대표 상태를 선택함. 반응형 변경은 영향을 받는 경계 양쪽을 확인함.
+
+1. 최초 1회 `npx --no-install playwright install chromium`으로 잠금 파일에 대응하는 Chromium을 설치함.
+2. 페이지에 연결된 변경은 `npm run dev-mock -- --strictPort`를 사용함. 실행 환경에 `VITE_MOCK_API=true`와 `VITE_API_BASE_URL=http://localhost:3000`을 설정하여 모의 데이터로 실행함. 앱 촬영은 원하는 상태에서 표시되는 요소의 CSS 선택자를 전달함. 템플릿 목록은 모의 응답의 대회 분류가 표시될 때 촬영함. `npm run pr:capture -- --path /templates --ready '#template-category-TOURNAMENT' --name templates-after`.
+3. 컴포넌트, 로그인 모의 화면, 스크롤·오류 등 특정 상태는 `npm run storybook -- --host localhost --no-open --ci`로 실행하고 `http://localhost:6006/index.json`에서 Story ID를 확인함. `play` 조작이 끝났을 때 캡처할 상태가 유지되는 Story를 고름. `npm run pr:capture -- --story components-settingsmodal--short-viewport-scroll-bottom --viewport 375x320 --name settings-scroll-bottom`.
+4. 기본 화면 크기는 `1440x900`, 기본 언어는 `ko`임. `--viewport <너비>x<높이>`와 `--locale ko|en`으로 변경함. 앱 경로에 언어가 포함되면 같은 언어를 지정함. 다른 로컬 포트에서 실행한 경우 `--port`와 서버 포트를 맞춤. 매 실행이 출력한 `.pr-artifacts/` 아래 PNG를 열어 화면·상태·잘림을 확인함. 성공한 실행에서 확인한 파일만 게시 후보로 사용함.
+
+앱에서 재현하기 어려우면 모의 데이터가 설치된 Story를 사용함. 그래도 촬영할 수 없으면 `촬영 미실행`, 사유, 수동 확인 경로와 조작을 PR에 적음. 촬영 결과와 별개로 필수 검증에는 위 검증·중단 기준을 적용함. 화면 결과가 같은 변경에서는 화면 비교 절을 생략함.
 
 ## PR 본문과 생성
 
@@ -34,8 +45,18 @@ PR 제목은 `[{LABEL}] {title}` 형식으로 작성함. 레이블은 현재 브
 
 루트 [PR 템플릿](../../.github/PULL_REQUEST_TEMPLATE.md)의 `연관 이슈`, `작업 내용`, `로컬 리뷰 결과`, `위키 갱신 여부` 형식으로 루트 `PR.md`를 작성함. 이슈 연결 문구는 확인된 번호만 사용함. `작업 내용`에는 변경 배경, 사용 예시·정책·처리 흐름, 아키텍처·컨벤션 문서 갱신 내역을 적음.
 
-`로컬 리뷰 결과`에는 `dt-fe-code-review` 보고서와 최종 검증 결과를 연계해 검토 요약(`상`·`컨벤션 위반` 해소 여부와 검토 범위), 실행한 검증과 미실행·수동 검증의 명령·확인 동작, 미해결 `중`·`하` 발견 사항(근거·영향), 잔여 위험·참고 사항을 적음. 해당 없는 조건부 항목은 생략함.
+화면을 촬영한 변경은 `작업 내용` 아래 `화면 비교`에 PNG와 대체 텍스트를 넣고 경로 또는 Story, 화면 크기·언어·상태, 확인할 차이를 캡션에 적음.
+
+`로컬 리뷰 결과`에는 `dt-fe-code-review` 보고서와 최종 검증 결과를 연계해 검토 방식·범위와 `상`·`컨벤션 위반` 해소 여부, 핵심 반례의 확인 결과, 실행한 검증과 미실행·수동 검증의 명령·확인 동작, 미해결 `중`·`하` 발견 사항(근거·영향), 잔여 위험을 적음. 해당 없는 조건부 항목은 생략함.
 
 `위키 갱신 여부`에는 `갱신 완료`·`갱신 불필요`·`문서화 공백`·`판단 보류` 중 해당하는 항목에 체크하고 판단 근거를 적음. `갱신 완료` 시 반영한 기능 문서·결정 기록(번호)·진입점 경로를, `문서화 공백`·`판단 보류` 시 공백 범위 또는 확인 질문·미확인 범위를 적음. 해당 없는 조건부 항목은 생략하며, 문서 검증 결과를 실제 제품 동작의 검증이나 배포 완료로 표현하지 않음.
 
-push 직전에 실제 브랜치, upstream, 커밋과 diff, push 대상·범위, staging 및 제외 파일을 사용자에게 보여주고 **별도 승인**을 받음. 승인 전에는 push와 PR 생성을 진행하지 않음. 승인 후 확인한 범위만 push하고 `gh pr create --base develop --head <branch> --title "[{LABEL}] {title}" --body-file PR.md`로 PR을 생성함. 명령이 중단되거나 실패하면 원격 브랜치·기존 PR 상태를 확인하고 중복 생성하지 않음. 생성된 PR 링크와 검증·리뷰 결과를 보고함.
+push 직전에 실제 브랜치, upstream, 커밋과 diff, push 대상·범위, staging 및 제외 파일을 확인함. [커밋당 변경 파일 수](dt-fe-code-review.md#커밋당-변경-파일-수)를 실제 base와 head 기준으로 다시 확인하고 상한을 넘으면 중단함. 게시할 PNG와 확인 범위를 사용자에게 보여주고 push·PR 생성에 대해 **별도 승인**을 받음.
+
+### 이미지 첨부와 복구
+
+1. `gh pr create --help`에서 `--attach` 지원 여부를 확인함. 지원하면 로컬 `PR.md`에 상대 경로로 이미지 참조를 작성함. 미지원이면 이미지 참조를 게시 초안에서 빼고 `미첨부` 사유와 재현 명령을 적음. 사용자에게는 로컬 PNG 경로를 전달함. 게시에는 기존 GitHub CLI 인증을 사용함.
+2. 승인 후 확인한 범위를 push하고 `gh pr create --base develop --head <branch> --title "[{LABEL}] {title}" --body-file PR.md`를 실행함. 지원 환경에서 첨부하는 경우 PNG마다 `--attach <PNG>`를 추가함. `gh pr view <PR 번호> --json body,url`로 본문의 이미지 참조가 업로드 URL로 바뀌었는지 확인함.
+3. 생성이 중단되거나 첨부가 실패하면 먼저 원격 브랜치와 해당 head의 기존 PR·본문을 조회함. PR이 있으면 성공한 이미지와 다른 본문을 보존하고, 누락된 PNG만 `gh pr edit --body-file <본문 파일> --attach <PNG>`로 보완함. 편집 명령에서 `--attach`를 지원하지 않거나 재시도 후에도 실패하면 깨진 참조를 제거하고 미첨부 사유와 재현 명령을 적어 기존 PR 본문을 수정함. 첨부 실패로 PR이 생성되지 않았으면 게시 본문에서 로컬 이미지 참조를 제거하고 미첨부 사유와 재현 명령을 적은 뒤, 승인받은 같은 base·head에 첨부 없이 PR을 생성함. 생성된 PR 링크와 이미지 게시·검증·리뷰 결과를 보고함.
+
+첨부 옵션과 일부 실패 시 PR 생성 동작은 [GitHub CLI 첨부 문서](https://docs.github.com/en/github-cli/github-cli/attaching-files-with-github-cli)와 [PR 생성 명령](https://cli.github.com/manual/gh_pr_create)을 참조함.

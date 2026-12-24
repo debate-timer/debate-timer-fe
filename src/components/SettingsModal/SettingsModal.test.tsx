@@ -128,6 +128,28 @@ describe('설정 모달', () => {
     renderSettings(path);
     expect(screen.getByRole('button', { name: '설정' })).toBeInTheDocument();
   });
+  it('타이머 조작부를 도크와 기존 배치 중에서 고르고, 도크일 때만 자동 숨기기를 켜고 끌 수 있다', async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    await user.click(screen.getByRole('button', { name: '설정' }));
+
+    const autoHide = screen.getByRole('button', { name: '도크 자동 숨기기' });
+    expect(autoHide).toHaveAttribute('aria-pressed', 'false');
+    await user.click(autoHide);
+    expect(autoHide).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: /타이머 조작부/ }));
+    await user.click(screen.getByRole('option', { name: '기존 배치' }));
+    expect(
+      screen.queryByRole('button', { name: '도크 자동 숨기기' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '모달 닫기' }));
+    await user.click(screen.getByRole('button', { name: '설정' }));
+    expect(
+      screen.getByRole('button', { name: /타이머 조작부/ }),
+    ).toHaveTextContent('기존 배치');
+  });
 });
 
 it('조회·저장 실패에도 설정 상태와 재시도 버튼을 표시하지 않는다', async () => {
@@ -172,7 +194,11 @@ it.each([false, true])(
       http.patch(`${ApiUrl.member}/settings`, async ({ request }) => {
         bodies.push(await request.json());
         await blocked;
-        return HttpResponse.json({ language: null, volume: 0.9 });
+        return HttpResponse.json({
+          language: null,
+          volume: 0.9,
+          timerControl: { layout: 'DOCK', autoHide: false, hideDelay: 3 },
+        });
       }),
     );
     const onLogout = isDelegated

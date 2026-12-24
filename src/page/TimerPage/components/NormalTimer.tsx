@@ -5,7 +5,6 @@ import TimerController from './TimerController';
 import { Formatting } from '../../../util/formatting';
 import CircularTimer from './CircularTimer';
 import clsx from 'clsx';
-import CompactTimeoutTimer from './CompactTimeoutTimer';
 import useCircularTimerAnimation from '../hooks/useCircularTimerAnimation';
 import useBreakpoint from '../../../hooks/useBreakpoint';
 import { normalizeSpeechTypeKey } from '../../../util/speechType';
@@ -23,21 +22,25 @@ type NormalTimerInstance = {
 };
 
 interface NormalTimerProps {
-  pauseAdditionalRevision?: number;
   normalTimerInstance: NormalTimerInstance;
   isAdditionalTimerAvailable: boolean;
   item: TimeBoxInfo;
   teamName: string | null;
   answerTimer: ReactNode;
+  /** 원형 타이머 우상단에 겹쳐 표시할 답변 시간 원형 게이지 */
+  answerBadge?: ReactNode;
+  /** 본문 조작부(초기화·재생) 표시 여부. `DOCK` 레이아웃에서는 도크가 조작부를 대신하므로 숨김 */
+  showController?: boolean;
 }
 
 export default function NormalTimer({
-  pauseAdditionalRevision,
   normalTimerInstance,
   isAdditionalTimerAvailable,
   item,
   teamName,
   answerTimer,
+  answerBadge,
+  showController = true,
 }: NormalTimerProps) {
   const { t } = useTranslation();
   const getSpeechTypeLabel = (value: string) => {
@@ -46,13 +49,11 @@ export default function NormalTimer({
   };
   const {
     timer,
-    isAdditionalTimerOn,
     isRunning,
     startTimer,
     pauseTimer,
     resetTimer,
     handleChangeAdditionalTimer,
-    handleCloseAdditionalTimer,
   } = normalTimerInstance;
   const totalTime = timer ?? 0;
   const minute = Formatting.formatTwoDigits(
@@ -103,8 +104,8 @@ export default function NormalTimer({
             </span>
           )}
 
-          {/* 작전 시간 타이머 버튼 */}
-          {isAdditionalTimerAvailable && !isAdditionalTimerOn && (
+          {/* 작전 시간 타이머 버튼: 모달이 열린 동안에도 유지해 모달을 닫으면 이 버튼으로 포커스가 돌아오게 함 */}
+          {isAdditionalTimerAvailable && (
             <button
               type="button"
               onClick={handleChangeAdditionalTimer}
@@ -134,14 +135,6 @@ export default function NormalTimer({
             </button>
           )}
         </span>
-
-        {isAdditionalTimerAvailable && isAdditionalTimerOn && (
-          <CompactTimeoutTimer
-            pauseRevision={pauseAdditionalRevision}
-            onClose={handleCloseAdditionalTimer}
-            className="mt-[56px]"
-          />
-        )}
       </span>
 
       {/* 우측 영역 */}
@@ -152,6 +145,7 @@ export default function NormalTimer({
           stance={item.stance}
           strokeWidth={getStrokeWidth()}
           className="aspect-square w-full"
+          overlay={answerBadge}
         >
           <span
             className={clsx(
@@ -172,13 +166,15 @@ export default function NormalTimer({
         {answerTimer}
 
         {/* 조작부 */}
-        <TimerController
-          isRunning={isRunning}
-          onStart={startTimer}
-          onPause={pauseTimer}
-          onReset={() => resetTimer()}
-          stance={item.stance}
-        />
+        {showController && (
+          <TimerController
+            isRunning={isRunning}
+            onStart={startTimer}
+            onPause={pauseTimer}
+            onReset={() => resetTimer()}
+            stance={item.stance}
+          />
+        )}
       </span>
     </div>
   );

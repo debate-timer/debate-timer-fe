@@ -2,9 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getAuthRevision } from '../../../util/accessToken';
 import { appendRecordingJoin } from '../../../util/recordingJoinLink';
 import useTranscriptRecorder, {
-  TranscriptRecorderMode,
+  UseTranscriptRecorderParams,
 } from './useTranscriptRecorder';
-import { UseDebateTranscriberParams } from './useDebateTranscriber';
 import useLiveShareSession from './useLiveShareSession';
 import useDebateMenuIssues from './useDebateMenuIssues';
 
@@ -18,12 +17,13 @@ export type DebateOverlay =
   | 'transcript-consent'
   | 'mic-check';
 
-interface UseDebateControlsOptions extends UseDebateTranscriberParams {
+interface UseDebateControlsOptions extends Omit<
+  UseTranscriptRecorderParams,
+  'getSegmentVersion'
+> {
   stopTimers: () => void;
   canShare: boolean;
   canTranscribe: boolean;
-  // 다기기 녹음 피쳐 플래그가 있으면 true
-  canUseMultiDevice?: boolean;
   isInputBlocked?: boolean;
   onSyncRequest?: () => void;
 }
@@ -52,8 +52,11 @@ export default function useDebateControls(options: UseDebateControlsOptions) {
     },
   });
   const transcript = useTranscriptRecorder({
-    ...options,
-    isMultiDeviceAllowed: options.canUseMultiDevice ?? false,
+    tableId: options.tableId,
+    timeBoxIndex: options.timeBoxIndex,
+    team: options.team,
+    isRunning: options.isRunning,
+    lang: options.lang,
     getSegmentVersion: share.getLastTransitionVersion,
   });
   const menuIssues = useDebateMenuIssues({ share, transcript, canShare });
@@ -61,9 +64,6 @@ export default function useDebateControls(options: UseDebateControlsOptions) {
   const [answerTime, setAnswerTime] = useState(30);
   const [isAnswerTimeEnabled, setIsAnswerTimeEnabled] = useState(true);
   const [isInterrupted, setIsInterrupted] = useState(false);
-  const [selectedMode, setSelectedMode] = useState<TranscriptRecorderMode>(
-    transcript.sttMode,
-  );
   const [acknowledgedFailures, setAcknowledgedFailures] = useState(0);
   const retryFailuresRef = useRef<number | null>(null);
   const interruptedRef = useRef(false);
@@ -154,10 +154,7 @@ export default function useDebateControls(options: UseDebateControlsOptions) {
       }
       return;
     }
-    if (
-      canTranscribe &&
-      Object.values(transcript.supportedModes).some(Boolean)
-    ) {
+    if (canTranscribe && transcript.isSupported) {
       setOverlay('transcript-consent');
     }
   };
@@ -180,7 +177,7 @@ export default function useDebateControls(options: UseDebateControlsOptions) {
       pendingRef.current = true;
       retryFailuresRef.current = transcript.failedCount;
       try {
-        await transcript.enable(selectedMode);
+        await transcript.enable();
       } finally {
         if (operation === operationRef.current) {
           pendingRef.current = false;
@@ -189,11 +186,6 @@ export default function useDebateControls(options: UseDebateControlsOptions) {
       if (!interruptedRef.current && operation === operationRef.current) {
         setOverlay('menu');
       }
-    }
-  };
-  const changeMode = (mode: TranscriptRecorderMode) => {
-    if (!transcript.isModeLocked && transcript.supportedModes[mode]) {
-      setSelectedMode(mode);
     }
   };
   const getStatus = (active: boolean, error: boolean): DebateFeatureStatus =>
@@ -255,7 +247,6 @@ export default function useDebateControls(options: UseDebateControlsOptions) {
     overlay,
     answerTime,
     isAnswerTimeEnabled,
-    selectedMode: transcript.isModeLocked ? transcript.sttMode : selectedMode,
     isInterrupted,
     isInputBlocked: isInterrupted || isInputBlocked || overlay !== 'closed',
     statuses: {
@@ -290,7 +281,6 @@ export default function useDebateControls(options: UseDebateControlsOptions) {
     requestShare,
     requestTranscript,
     confirm,
-    changeMode,
     interrupt,
     changeAnswerTime: (value: number) => {
       if (!interruptedRef.current && [15, 30, 45, 60].includes(value)) {

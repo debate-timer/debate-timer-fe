@@ -20,8 +20,9 @@ token을 붙임. 첫 401은 `_retry`로 제한하고, 요청 시 `Authorization`
 `accessToken`이 모두 있으며 인증 경계(`/api/member`, `/api/member/reissue`,
 `/api/member/logout`)가 아닌 경우에만 Single-flight(`inFlightReissue`)로 토큰을
 1회 재발급해 성공하면 대기 요청들을 다시 보냄. 재발급 요청도 기본 10초 timeout을
-적용하며, 비어 있지 않은 새 토큰을 받은 경우에만 저장함. 재발급이 실패하면 인증
-상태를 정리하고 홈으로 이동함. 온라인 상태의 GET
+적용하며, 비어 있지 않은 새 토큰을 받은 경우에만 저장함. 재발급이 서버 응답과
+함께 실패하거나 새 토큰이 비어 있으면 인증 상태를 정리하고 홈으로 이동함. 응답 없는
+실패(타임아웃·네트워크 오류)는 인증 상태를 유지하고 원 요청만 실패시킴. 온라인 상태의 GET
 요청이 응답 없이 타임아웃(`ECONNABORTED`, `ETIMEDOUT`)으로 실패하면 Sentry 수집
 전에 `_timeoutRetry`로 1회 자동 재시도함. 비-GET·`expectedMemberId` 결속 요청·HTTP 응답 오류·취소·오프라인·계정
 전환 요청은 재시도하지 않으며, 재시도까지 실패한 경우에만 오류를 수집·전달함.
@@ -42,7 +43,7 @@ AxiosResponse 전체 대신 `response.data`로 반환함. 요청·응답 계약�
 파일 업로드처럼 기본 JSON 헤더·10초 제한 시간과 다른 요청은 다섯째 인자
 `options`의 `headers`·`timeout`으로 덮어씀. FormData는 `Content-Type`을
 `multipart/form-data`로 지정해야 Axios가 JSON으로 바꾸지 않고 boundary를 붙임.
-`src/apis/apis/stt.ts`의 `postSonioxTranscription()`이 예시임. jsdom의
+`src/apis/apis/recordingV2.ts`의 `postRecordingTurnV2()`가 예시임. jsdom의
 FormData·Blob 본문은 MSW가 끝까지 읽지 못하므로 이 API의 직접 MSW 테스트는
 `// @vitest-environment node`에서 실행함.
 
@@ -81,7 +82,7 @@ ID를 붙여 `request<GetChairmanTokenResponseType>('GET', endpoint, null, null)
 
 ## 회원 설정과 공개 투표
 
-회원 설정은 `GET/PATCH /api/member/settings`를 사용함. `getMemberSettings()`·`patchMemberSettings()`가 기존 HTTP 경계를 재사용하며, 응답은 `language: 'ko' | 'en' | null`·`volume: number`임. 부분 수정은 최소 한 필드에 `null`이 아닌 유효한 변경값이 필요함. 생략과 명시적 `null`은 해당 필드의 기존 값 유지이며 API는 전달받은 `null`을 그대로 전송함. 빈 객체·모든 필드가 생략 또는 `null`인 요청은 유효한 수정이 아님. 음량의 범위 검사·소수 1자리 반올림은 서버가 수행하며 FE API는 정규화된 최종 응답을 반환함. 정책 근거는 [설정 결정 기록](../wiki/decisions/settings.md#settings-dec-002--회원-설정-patch의-null-의미)을 따름.
+회원 설정은 `GET/PATCH /api/member/settings`를 사용함. `getMemberSettings()`·`patchMemberSettings()`가 기존 HTTP 경계를 재사용하며, 응답은 `language: 'ko' | 'en' | null`·`volume: number`·`timerControl: { layout: 'CLASSIC' | 'DOCK'; autoHide: boolean; hideDelay: 1 | 2 | 3 | 4 | 5 }`임. 부분 수정은 최상위 필드(`language`, `volume`, `timerControl`)뿐 아니라 `timerControl` 중첩 객체의 하위 필드(`layout`, `autoHide`, `hideDelay`)에서도 생략과 명시적 `null`을 해당 필드의 기존 값 유지로 처리하며, API는 전달받은 `null`을 그대로 전송함. 최소 한 필드에 `null`이 아닌 유효한 변경값이 필요하며 빈 객체·최상위 전부 `null`/생략·`{ timerControl: {} }`·`{ timerControl: { layout: null, autoHide: null, hideDelay: null } }`처럼 유효한 non-null 변경값이 하나도 없는 요청이나 `layout`·`autoHide`·`hideDelay` 범위·타입 위반은 유효한 수정이 아니며 MSW에서도 400으로 거절함. 음량의 범위 검사·소수 1자리 반올림은 서버가 수행하며 FE API는 정규화된 최종 응답을 반환함. 정책 근거는 [설정 결정 기록](../wiki/decisions/settings.md#settings-dec-002--회원-설정-patch의-null-의미)을 따름.
 
 설정 API는 호출 시점에 로그인 계정을 확인하고 `expectedMemberId`로 HTTP 요청·재시도·응답까지 결속함. 훅의 진입 검사와 캐시 키 분리만으로 전송 계정의 일치를 보장하지 않음. 계정 변경에 따른 취소는 호출자에게 취소 오류로 전달하고 서버 오류로 변환하지 않음.
 
@@ -93,26 +94,21 @@ ID를 붙여 `request<GetChairmanTokenResponseType>('GET', endpoint, null, null)
 
 공개 `GET /api/polls/{pollId}/votes`의 서버 응답 타입 `GetVoterPollInfoResponseType`은 `tableInfo: { id: number; name: string; agenda: string | null }`를 포함함. 최상위 `id`는 투표 ID이며 `tableInfo.id`는 시간표 ID임. `getVoterPollInfo()`는 응답의 `agenda`가 `null`이면 빈 문자열로 변환해 반환하며 조회 훅도 이 반환 타입을 추론함. 공개 응답에는 `voterNames`가 없고 사회자 조회의 이름 목록은 유지함. FE는 숫자 투표 ID를 인코딩해 URL 문자열로 전송하며 기존 `['VoterPoll', pollId]` 키를 유지함.
 
-회원 설정 MSW 핸들러는 모의 인증 토큰별로 저장 상태를 분리하며 `resetMemberSettings()`로 초기화함. 토큰 문자열은 개발·테스트용 계정 구분자임. 실제 서버의 토큰 검증·계정 저장 구현을 모방하는 계약은 아님. `setup.ts`가 각 테스트 뒤 상태를 초기화하고, 공개 투표의 진행·종료·빈 정보·오류는 테스트별 핸들러로 검증함.
+회원 설정 MSW 핸들러는 모의 인증 토큰별로 저장 상태를 분리하며 초기 기본값은 `{ language: null, volume: 0.5, timerControl: { layout: 'DOCK', autoHide: false, hideDelay: 3 } }`이고 `resetMemberSettings()`로 초기화함. 토큰 문자열은 개발·테스트용 계정 구분자임. 실제 서버의 토큰 검증·계정 저장 구현을 모방하는 계약은 아님. `setup.ts`가 각 테스트 뒤 상태를 초기화하고, 공개 투표의 진행·종료·빈 정보·오류는 테스트별 핸들러로 검증함.
 
 ## Repository와 MSW
 
 `src/repositories/DebateTableRepository.ts`가 토론 테이블 CRUD 계약과
 `getRepository()` 선택을 소유함. 게스트 흐름은 `SessionDebateTableRepository`,
 그 외는 `ApiDebateTableRepository`를 사용함. 두 구현은 같은 인터페이스를 따르는
-인스턴스로 제공됨. 게스트 테이블 세션 저장의 브라우저 경계는
-`src/util/sessionStorage.ts`가 소유함. 타이머 화면에서 쌓아 종료 화면에서 보내는
-토론 기록 초안은 `src/util/transcriptDraft.ts`가 테이블별 키로 소유함. 초안은
-STT 모드(`RPC`·`SONIOX`)와 Soniox 전사를 기다리는 구간을 함께 저장함. 종료
-화면은 초안을 끝낸 것으로 표시하고 제출 상태만 읽음. 제출은 `RootLayout`이
-연결한 앱 수명의 `useTranscriptDraftSubmitter`가 대기 구간이 끝난 뒤 수행하므로
-종료 화면을 떠나도 이어짐. 실패하면 간격을 두고 자동으로 다시 보내고, 모두
-실패하면 초안에 실패를 표시해 종료 화면의 다시 시도를 기다림. 끝냈지만 제출 전인
-초안은 같은 테이블로 새 기록을 시작할 때 초안 ID 키로 옮겨 보관하고 함께 제출함.
-보관 초안의 제출 ID는 테이블의 제출 ID로 남기지 않음. 보관 초안은 다시 시도할
-화면이 없어 실패로 멈추지 않고 마지막 간격으로 계속 보냄. 보관에 실패하면 끝낸
-초안을 덮어쓰지 않음. 탭 닫기·새로고침으로 끊긴
-요청과 sessionStorage 유실은 복구하지 않음.
+인스턴스로 제공됨. `useGetDebateTableData`는 게스트 흐름이 아니면 양의 정수 ID만
+조회하며, fetch 시점에 게스트 세션이 없고 ID도 유효하지 않으면 서버 요청 없이
+실패 처리함. 조회할 수 없는 ID로 들어온 개요·수정 화면은 오류 화면을 보여줌.
+게스트 테이블 세션 저장의 브라우저 경계는 `src/util/sessionStorage.ts`가 소유함. 토론 기록은
+서버가 다기기 녹음 턴으로 만들며 FE는 기록 초안을 저장·제출하지 않음. 사회자 탭의
+녹음 세션 정보는 `src/util/recordingStorageV2.ts`가 테이블별 키로 소유하고, 종료
+화면의 `useMultiDeviceTranscriptResult`가 그 세션을 끝낸 뒤 서버의 속기록 생성
+상태를 조회함. 흐름은 [멀티 디바이스 속기록](../wiki/feature/transcript-multi-device.md#기본-동작)을 따름.
 
 `src/mocks/handlers/global.ts`의 `allHandlers`가 브라우저 개발 모드와 Node
 테스트의 공통 핸들러 집합임. `src/mocks/browser.ts`와 `src/mocks/server.ts`는
@@ -124,13 +120,11 @@ API 실패의 사용자 복구와 Sentry 수집은 [오류와 관측](errors-obs
 
 ## MP-02 저장 수명
 
-공용 설정 계층이 500ms 대기·조작 완료 저장·직렬 PATCH를 소유함. 직접 변경한 필드만 저장하고 실패한 변경은 다음 직접 변경 때 최신값과 합쳐 다시 저장함. 자동 반복 재시도는 하지 않음. 일반 로그아웃 직전에는 진행 중·미저장 필드를 합쳐 도메인 API로 즉시 발행하고 응답을 기다리지 않음. 이 발행은 직렬 큐를 기다리지 않으므로 최종 저장·서버 완료 순서를 보장하지 않으며 계정 결속 검사는 유지함. 설정 상태 UI·재시도 버튼·설정으로 인한 beforeunload 차단은 제공하지 않음. 인증 revision을 내부 요청 메타데이터로 함께 확인해 A→B→A의 이전 응답도 배제함. 브라우저 키는 guest-settings-language·timer-volume이며 회원 설정을 복제하지 않음.
+공용 설정 계층이 500ms 대기·조작 완료 저장·직렬 PATCH를 소유함. 직접 변경한 필드만 저장하고 중첩 `timerControl` 변경도 500ms 대기·직렬 PATCH·실패 보존·로그아웃 직전 발행에서 깊은 병합으로 유실 없이 합쳐지며, 실패한 변경은 다음 직접 변경 때 최신값과 합쳐 다시 저장함. 자동 반복 재시도는 하지 않음. 일반 로그아웃 직전에는 진행 중·미저장 필드를 합쳐 도메인 API로 즉시 발행하고 응답을 기다리지 않음. 이 발행은 직렬 큐를 기다리지 않으므로 최종 저장·서버 완료 순서를 보장하지 않으며 계정 결속 검사는 유지함. 설정 상태 UI·재시도 버튼·설정으로 인한 beforeunload 차단은 제공하지 않음. 인증 revision을 내부 요청 메타데이터로 함께 확인해 A→B→A의 이전 응답도 배제함. 비회원 브라우저 저장소 키는 `guest-settings-language`·`timer-volume`·`guest-settings-timer-control-layout`·`guest-settings-timer-control-auto-hide`·`guest-settings-timer-control-hide-delay`이며 직접 변경한 키만 저장하고 회원 설정을 복제하지 않음.
 
-## MP-03 초안과 계정 결속
+## MP-03 계정 결속
 
-초안은 테이블별 키 안에 `memberId`·`draftId`를 보존함. `startTranscriptDraft`가 반환한 `TranscriptDraftContext`는 계정·테이블·초안·인증 revision을 결합함. RPC·Soniox·제출 응답은 시작 문맥을 전달해 삭제·교체·계정 변경 뒤의 결과를 무시함. 소유 정보 없는 과거 초안은 자동 승계·제출하지 않음. 서버에 제출된 기록을 폐기하는 API는 추가하지 않음.
-
-STT·기록 제출 API는 선택적인 `expectedMemberId`·`expectedAuthRevision`을 기존 HTTP 경계에 전달함. 실제 기록·제출 훅은 시작 계정을 결속하고 이전 계정의 요청이 새 인증으로 전송·재시도되지 않게 함. 제출 성공 뒤의 초안 정리와 제출 ID 보관도 시작 문맥을 검사함. 일반 종료 후 전사 결과 반영은 유지하고 폐기된 초안은 지연 결과로 재생성하지 않음.
+HTTP 경계는 선택적인 `expectedMemberId`·`expectedAuthRevision`을 받아 이전 계정의 요청이 새 인증으로 전송·재시도되지 않게 함. 속기 녹음은 계정이 바뀌면 `useTranscriptRecorder`가 녹음과 이 탭의 녹음 세션을 버림. 서버에 만들어진 기록을 폐기하는 API는 추가하지 않음.
 
 명시적 공유의 토큰 Query는 테이블·계정·인증 revision으로 분리함. 기존 화면 어댑터는 MP-04에서 제거했음. 연결 종료는 해당 테이블의 토큰 키 하위 항목까지 제거함. 토큰 조회 실패는 지역 오류로 처리함. 호출 흐름과 페이지 연결 경계는 [연결 훅의 JSDoc](../../src/page/TimerPage/hooks/useDebateControls.ts)을 따름.
 

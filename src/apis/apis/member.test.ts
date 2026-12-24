@@ -1,14 +1,25 @@
 import { http, HttpResponse } from 'msw';
 import axios from 'axios';
 import { server } from '../../mocks/server';
+import { TimerControlSettings } from '../../types/timerControl';
 import { ApiUrl } from '../endpoints';
-import { GetMemberFeatureFlagsResponseType } from '../responses/member';
+import { PatchMemberSettingsRequestType } from '../requests/member';
+import {
+  GetMemberFeatureFlagsResponseType,
+  GetMemberSettingsResponseType,
+} from '../responses/member';
 import {
   getMemberFeatureFlags,
   logout,
   getMemberSettings,
   patchMemberSettings,
 } from './member';
+
+const DEFAULT_TIMER_CONTROL: TimerControlSettings = {
+  layout: 'DOCK',
+  autoHide: false,
+  hideDelay: 3,
+};
 
 describe('회원 API', () => {
   it.each([
@@ -97,10 +108,35 @@ describe('회원 설정 API', () => {
         expect(request.method).toBe('GET');
         expect(request.headers.get('Authorization')).toBe('settings-account-a');
         expect(new URL(request.url).search).toBe('');
-        return HttpResponse.json({ language: null, volume: 0.5 });
+        return HttpResponse.json({
+          language: null,
+          volume: 0.5,
+          timerControl: DEFAULT_TIMER_CONTROL,
+        });
       }),
     );
-    expect(await getMemberSettings()).toEqual({ language: null, volume: 0.5 });
+    expect(await getMemberSettings()).toEqual({
+      language: null,
+      volume: 0.5,
+      timerControl: DEFAULT_TIMER_CONTROL,
+    });
+  });
+
+  it('기존 회원의 CLASSIC 레이아웃 서버 응답을 그대로 수신한다', async () => {
+    const serverSettings: GetMemberSettingsResponseType = {
+      language: 'ko',
+      volume: 0.6,
+      timerControl: {
+        layout: 'CLASSIC',
+        autoHide: true,
+        hideDelay: 4,
+      },
+    };
+    server.use(
+      http.get('/api/member/settings', () => HttpResponse.json(serverSettings)),
+    );
+
+    expect(await getMemberSettings()).toEqual(serverSettings);
   });
 
   it('수정 요청은 선택한 필드만 보내고 서버의 정규화 결과를 반환한다', async () => {
@@ -108,48 +144,202 @@ describe('회원 설정 API', () => {
       http.patch('/api/member/settings', async ({ request }) => {
         expect(request.headers.get('Authorization')).toBe('settings-account-a');
         expect(await request.json()).toEqual({ volume: 0.74 });
-        return HttpResponse.json({ language: 'en', volume: 0.7 });
+        return HttpResponse.json({
+          language: 'en',
+          volume: 0.7,
+          timerControl: DEFAULT_TIMER_CONTROL,
+        });
       }),
     );
     expect(await patchMemberSettings({ volume: 0.74 })).toEqual({
       language: 'en',
       volume: 0.7,
+      timerControl: DEFAULT_TIMER_CONTROL,
     });
   });
 
   it('기본값과 부분 수정을 유지하며 계정별 모의 설정을 분리한다', async () => {
-    expect(await getMemberSettings()).toEqual({ language: null, volume: 0.5 });
+    expect(await getMemberSettings()).toEqual({
+      language: null,
+      volume: 0.5,
+      timerControl: DEFAULT_TIMER_CONTROL,
+    });
     await patchMemberSettings({ language: 'en' });
     expect(await patchMemberSettings({ volume: 0.76 })).toEqual({
       language: 'en',
       volume: 0.8,
+      timerControl: DEFAULT_TIMER_CONTROL,
     });
     localStorage.setItem('accessToken', 'settings-account-b');
-    expect(await getMemberSettings()).toEqual({ language: null, volume: 0.5 });
+    expect(await getMemberSettings()).toEqual({
+      language: null,
+      volume: 0.5,
+      timerControl: DEFAULT_TIMER_CONTROL,
+    });
     localStorage.setItem('accessToken', 'settings-account-a');
-    expect(await getMemberSettings()).toEqual({ language: 'en', volume: 0.8 });
+    expect(await getMemberSettings()).toEqual({
+      language: 'en',
+      volume: 0.8,
+      timerControl: DEFAULT_TIMER_CONTROL,
+    });
+  });
+
+  it('계정별로 timerControl 모의 설정을 분리해 유지한다', async () => {
+    await patchMemberSettings({
+      timerControl: { layout: 'CLASSIC', autoHide: true, hideDelay: 5 },
+    });
+
+    localStorage.setItem('accessToken', 'settings-account-b');
+    expect(await getMemberSettings()).toEqual({
+      language: null,
+      volume: 0.5,
+      timerControl: DEFAULT_TIMER_CONTROL,
+    });
+    await patchMemberSettings({
+      timerControl: { layout: 'DOCK', autoHide: true, hideDelay: 1 },
+    });
+
+    localStorage.setItem('accessToken', 'settings-account-a');
+    expect(await getMemberSettings()).toEqual({
+      language: null,
+      volume: 0.5,
+      timerControl: { layout: 'CLASSIC', autoHide: true, hideDelay: 5 },
+    });
+  });
+
+  it('timerControl 단일 하위 필드를 수정해도 나머지 하위 필드와 언어·음량을 유지한다', async () => {
+    await patchMemberSettings({
+      language: 'en',
+      volume: 0.8,
+      timerControl: { layout: 'DOCK', autoHide: true, hideDelay: 4 },
+    });
+
+    expect(
+      await patchMemberSettings({ timerControl: { layout: 'CLASSIC' } }),
+    ).toEqual({
+      language: 'en',
+      volume: 0.8,
+      timerControl: { layout: 'CLASSIC', autoHide: true, hideDelay: 4 },
+    });
+
+    expect(
+      await patchMemberSettings({ timerControl: { autoHide: false } }),
+    ).toEqual({
+      language: 'en',
+      volume: 0.8,
+      timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 4 },
+    });
+
+    expect(
+      await patchMemberSettings({ timerControl: { hideDelay: 2 } }),
+    ).toEqual({
+      language: 'en',
+      volume: 0.8,
+      timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 2 },
+    });
   });
 
   it.each([0, 1])('음량 경계 %s를 저장한다', async (volume) => {
     expect(await patchMemberSettings({ volume })).toEqual({
       language: null,
       volume,
+      timerControl: DEFAULT_TIMER_CONTROL,
     });
   });
+
+  it.each([1, 5] as const)(
+    '숨김 지연 시간 경계값 %s초를 저장한다',
+    async (hideDelay) => {
+      expect(
+        await patchMemberSettings({ timerControl: { hideDelay } }),
+      ).toEqual({
+        language: null,
+        volume: 0.5,
+        timerControl: {
+          ...DEFAULT_TIMER_CONTROL,
+          hideDelay,
+        },
+      });
+    },
+  );
 
   it.each([
     {
       body: { language: null, volume: 0 },
-      expected: { language: 'en', volume: 0 },
+      expected: {
+        language: 'en',
+        volume: 0,
+        timerControl: DEFAULT_TIMER_CONTROL,
+      },
     },
     {
       body: { language: 'ko', volume: null },
-      expected: { language: 'ko', volume: 0.8 },
+      expected: {
+        language: 'ko',
+        volume: 0.8,
+        timerControl: DEFAULT_TIMER_CONTROL,
+      },
     },
   ] as const)(
     '명시적 null 필드를 유지하고 나머지 설정을 수정한다: %j',
     async ({ body, expected }) => {
       await patchMemberSettings({ language: 'en', volume: 0.8 });
+      expect(await patchMemberSettings(body)).toEqual(expected);
+      expect(await getMemberSettings()).toEqual(expected);
+    },
+  );
+
+  it.each<{
+    body: PatchMemberSettingsRequestType;
+    expected: GetMemberSettingsResponseType;
+  }>([
+    {
+      body: {
+        language: null,
+        volume: null,
+        timerControl: { layout: null, autoHide: true, hideDelay: null },
+      },
+      expected: {
+        language: 'en',
+        volume: 0.8,
+        timerControl: { layout: 'CLASSIC', autoHide: true, hideDelay: 4 },
+      },
+    },
+    {
+      body: { language: 'ko', timerControl: null },
+      expected: {
+        language: 'ko',
+        volume: 0.8,
+        timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 4 },
+      },
+    },
+    {
+      body: { language: 'ko', timerControl: {} },
+      expected: {
+        language: 'ko',
+        volume: 0.8,
+        timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 4 },
+      },
+    },
+    {
+      body: {
+        language: 'ko',
+        timerControl: { layout: null, autoHide: null, hideDelay: null },
+      },
+      expected: {
+        language: 'ko',
+        volume: 0.8,
+        timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 4 },
+      },
+    },
+  ])(
+    '중첩 null·생략 필드를 유지하고 나머지 설정을 수정한다: %j',
+    async ({ body, expected }) => {
+      await patchMemberSettings({
+        language: 'en',
+        volume: 0.8,
+        timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 4 },
+      });
       expect(await patchMemberSettings(body)).toEqual(expected);
       expect(await getMemberSettings()).toEqual(expected);
     },
@@ -166,13 +356,30 @@ describe('회원 설정 API', () => {
     { volume: '0.5' },
     { volume: -0.1 },
     { volume: 1.04 },
+    { timerControl: {} },
+    { timerControl: { layout: null, autoHide: null, hideDelay: null } },
+    { language: null, volume: null, timerControl: null },
+    { language: null, timerControl: { layout: null } },
+    { timerControl: 'DOCK' },
+    { timerControl: [] },
+    { timerControl: { layout: 'INVALID' } },
+    { timerControl: { autoHide: 'true' } },
+    { timerControl: { hideDelay: 0 } },
+    { timerControl: { hideDelay: 6 } },
+    { timerControl: { hideDelay: 2.5 } },
+    { timerControl: { hideDelay: '3' } },
+    { language: 'ko', timerControl: { hideDelay: 6 } },
     null,
   ])('잘못된 수정 요청 %j의 오류를 전달한다', async (body) => {
     // 외부 입력에 대한 모의 서버의 거절 응답도 HTTP 경계를 통해 검증함.
     await expect(patchMemberSettings(body as never)).rejects.toMatchObject({
       status: 400,
     });
-    expect(await getMemberSettings()).toEqual({ language: null, volume: 0.5 });
+    expect(await getMemberSettings()).toEqual({
+      language: null,
+      volume: 0.5,
+      timerControl: DEFAULT_TIMER_CONTROL,
+    });
   });
 
   it('서버 오류를 기본 설정으로 바꾸지 않는다', async () => {
@@ -199,7 +406,11 @@ describe('회원 설정 API', () => {
       const sent = vi.fn();
       const handler = ({ request }: { request: Request }) => {
         sent(request.headers.get('Authorization'));
-        return HttpResponse.json({ language: 'en', volume: 0.8 });
+        return HttpResponse.json({
+          language: 'en',
+          volume: 0.8,
+          timerControl: DEFAULT_TIMER_CONTROL,
+        });
       };
       server.use(
         http.get('/api/member/settings', handler),
@@ -231,7 +442,11 @@ describe('회원 설정 API', () => {
       http.get('/api/member/settings', async () => {
         received();
         await gate;
-        return HttpResponse.json({ language: 'ko', volume: 0.3 });
+        return HttpResponse.json({
+          language: 'ko',
+          volume: 0.3,
+          timerControl: DEFAULT_TIMER_CONTROL,
+        });
       }),
     );
     const rejected = getMemberSettings().then(
@@ -288,7 +503,11 @@ describe('회원 설정 API', () => {
         tokens.push(request.headers.get('Authorization'));
         return tokens.length === 1
           ? HttpResponse.json(null, { status: 401 })
-          : HttpResponse.json({ language: null, volume: 0.8 });
+          : HttpResponse.json({
+              language: null,
+              volume: 0.8,
+              timerControl: DEFAULT_TIMER_CONTROL,
+            });
       }),
     );
     vi.spyOn(axios, 'post').mockResolvedValue({
@@ -297,6 +516,7 @@ describe('회원 설정 API', () => {
     expect(await patchMemberSettings({ volume: 0.8 })).toEqual({
       language: null,
       volume: 0.8,
+      timerControl: DEFAULT_TIMER_CONTROL,
     });
     expect(tokens).toEqual(['settings-account-a', 'refreshed-a']);
     expect(localStorage.getItem('memberId')).toBe('1');

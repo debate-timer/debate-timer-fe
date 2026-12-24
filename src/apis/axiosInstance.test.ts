@@ -244,6 +244,42 @@ describe('axiosInstance 응답 인터셉터', () => {
     expect(captureExceptionMock).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    {
+      name: '타임아웃',
+      createError: () =>
+        createTimeoutError({
+          headers: new AxiosHeaders(),
+          method: 'post',
+          url: '/api/member/reissue',
+        }),
+    },
+    {
+      name: '네트워크 오류',
+      createError: () =>
+        new AxiosError('Network Error', 'ERR_NETWORK', {
+          headers: new AxiosHeaders(),
+          method: 'post',
+          url: '/api/member/reissue',
+        }),
+    },
+  ])(
+    '재발급이 응답 없이 실패하면($name) 인증 상태를 유지하고 원 요청만 실패시킨다',
+    async ({ createError }) => {
+      localStorage.setItem('accessToken', 'expired-token');
+      localStorage.setItem('memberId', '428');
+      server.use(
+        http.get('*/api/table', () => HttpResponse.json(null, { status: 401 })),
+      );
+      const reissueError = createError();
+      vi.spyOn(axios, 'post').mockRejectedValue(reissueError);
+
+      await expect(axiosInstance.get('/api/table')).rejects.toBe(reissueError);
+      expect(localStorage.getItem('accessToken')).toBe('expired-token');
+      expect(localStorage.getItem('memberId')).toBe('428');
+    },
+  );
+
   it('재발급 응답에 새 Access Token이 비어 있으면 빈 토큰을 저장하지 않고 실패 처리한다', async () => {
     localStorage.setItem('accessToken', 'expired-token');
     localStorage.setItem('memberId', '428');

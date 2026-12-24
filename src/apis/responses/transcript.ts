@@ -5,11 +5,6 @@ import {
   TranscriptStatus,
 } from '../../types/transcript';
 
-// POST /api/transcripts/{tableId}
-export interface PostTranscriptResponseType {
-  id: number;
-}
-
 // GET /api/transcripts/{transcriptId}
 export interface GetTranscriptResponseType {
   id: number;

@@ -20,9 +20,14 @@ import { useParams, useNavigate } from 'react-router-dom';
 import DefaultLayout from '../../layout/defaultLayout/DefaultLayout';
 import { useTimerPageState } from './hooks/useTimerPageState';
 import { useTimerHotkey } from './hooks/useTimerHotkey';
+import useTimeoutUsage from './hooks/useTimeoutUsage';
 import useDebateTracking from './hooks/useDebateTracking';
 import RoundControlRow from './components/RoundControlRow';
 import TimerView from './components/TimerView';
+import TimerDockControls from './components/TimerDockControls';
+import TimeoutTimerModal from './components/TimeoutTimerModal';
+import { useAnswerTimer } from './hooks/useAnswerTimer';
+import useFitScale from './hooks/useFitScale';
 import { FirstUseToolTipModal } from './components/FirstUseToolTipModal';
 import { LoginAndStoreModal } from './components/LoginAndStoreModal';
 import { useTimerPageModal } from './hooks/useTimerPageModal';
@@ -92,6 +97,8 @@ function TimerPageSession() {
   } = useTimerPageModal(tableId);
 
   const state = useTimerPageState(tableId);
+  // 팀별 작전 시간 사용 기록은 라우트 ID(회원 시간표 ID 또는 guest)별로 토론 동안 유지함
+  const timeoutUsage = useTimeoutUsage(pathParams.id ?? '');
   // timer_started, debate_completed, debate_abandoned 관련 추적 상태를 관리한다.
   const { trackTimerStarted, trackDebateCompleted, updateProgress } =
     useDebateTracking();
@@ -115,19 +122,13 @@ function TimerPageSession() {
   } = state;
   const timerType = data && data.table[index].boxType;
 
-  // 토론 기록: 타이머가 실행되는 동안의 발언을 현재 타임박스(자유토론은 현재 팀) 구간으로 기록한다.
-  // 기록을 켤 때 크롬 실시간 인식(RPC)과 Soniox 구간 배치 전사 중 하나를 고른다.
+  // 토론 기록: 타이머가 실행되는 동안 사회자·청중 기기가 현재 타임박스(자유토론은 현재 팀) 구간을 녹음한다(다기기 녹음).
   // 피쳐 플래그(TRANSCRIPT)를 부여받은 회원에게만 보여준다.
   const isMemberFlow = isLoggedIn() && !isGuestFlow();
   const { isEnabled: hasTranscriptFlag } = useFeatureFlag('TRANSCRIPT', {
     enabled: isMemberFlow,
   });
   const isTranscribeAvailable = isMemberFlow && hasTranscriptFlag;
-  // 다기기 녹음(MULTI_DEVICE_RECORDING) 플래그가 있으면 기록 방식에 청중 기기 녹음을 더한다.
-  const { isEnabled: hasMultiDeviceFlag } = useFeatureFlag(
-    'MULTI_DEVICE_RECORDING',
-    { enabled: isMemberFlow },
-  );
   const [pauseAdditionalRevision, setPauseAdditionalRevision] = useState(0);
   const { pauseTimer: pauseNormalTimer } = normalTimer;
   const { pauseTimer: pauseProsTimer } = timer1;
@@ -139,7 +140,21 @@ function TimerPageSession() {
     setPauseAdditionalRevision((current) => current + 1);
   }, [pauseNormalTimer, pauseProsTimer, pauseConsTimer]);
   const login = useLoginPrompt();
-  const { controller: settingsController } = useGlobalSettings();
+  const { controller: settingsController, timerControl } = useGlobalSettings();
+  const isDockLayout = timerControl.layout === 'DOCK';
+  // DOCK에서 타이머 본문이 도크 높이만큼 비워 둘 하단 여백(px)
+  const [dockReservedHeight, setDockReservedHeight] = useState(0);
+  // DOCK에서 타이머 본문을 헤더와 도크 사이 남은 공간에 최대한 채움
+  const timerAreaRef = useRef<HTMLDivElement | null>(null);
+  const timerContentRef = useRef<HTMLDivElement | null>(null);
+  const timerFit = useFitScale({
+    areaRef: timerAreaRef,
+    contentRef: timerContentRef,
+    reservedBottom: dockReservedHeight,
+    isEnabled: isDockLayout,
+    // 재조회 중 본문이 사라졌다 다시 생기면 새 본문을 다시 연결해 잼
+    measureKey: `${!isLoading && !isError && Boolean(data)}-${index}`,
+  });
   const navigate = useNavigate();
   const syncRequestHandlerRef = useRef<() => void>(() => {});
   const controls = useDebateControls({
@@ -150,7 +165,6 @@ function TimerPageSession() {
     lang: toRecognitionLang(i18n.resolvedLanguage ?? i18n.language),
     canShare: IS_LIVE_SHARE_ENABLED && isMemberFlow && !!data,
     canTranscribe: isTranscribeAvailable && !!data,
-    canUseMultiDevice: isTranscribeAvailable && hasMultiDeviceFlag,
     stopTimers,
     isInputBlocked: isUseTooltipOpen || isLoginAndStoreOpen || login.isOpen,
     onSyncRequest: () => syncRequestHandlerRef.current(),
@@ -168,6 +182,17 @@ function TimerPageSession() {
     },
   });
   const isInputBlocked = controls.isInputBlocked || logout.isConfirmOpen;
+  // 원형 타이머 게이지와 도크 버튼이 같은 답변 시간 상태를 쓰도록 페이지가 소유함
+  const { answerTimerState, handleClickAnswerTimer } = useAnswerTimer({
+    isEnabled: controls.isAnswerTimeEnabled,
+    isInputBlocked,
+    data,
+    index,
+    normalTimer,
+    prosConsSelected,
+    timer1,
+    timer2,
+  });
   const transcriptLeaveGuard = useTranscriptLeaveGuard({
     tableId,
     isRecording:
@@ -327,8 +352,10 @@ function TimerPageSession() {
             : isConsTimerRunning,
       prosTotalTime: caughtUpProsTimes.totalTimer,
       consTotalTime: caughtUpConsTimes.totalTimer,
+      timeBox: data?.table[index],
     });
   }, [
+    data,
     index,
     isConsTimerRunning,
     isNormalTimerRunning,
@@ -443,6 +470,42 @@ function TimerPageSession() {
     />
   );
 
+  // 마지막 차례의 토론 종료: 타이머를 멈추고 전체 화면을 끈 뒤 종료 흐름으로 이동한다.
+  const handleFinishDebate = () => {
+    if (!data) {
+      return;
+    }
+    stopTimers();
+    // 전체 화면 상태에서 토론을 끝낼 경우, 전체 화면을 비활성화
+    if (isFullscreen) {
+      setFullscreen(false);
+    }
+
+    // debate_completed 이벤트를 먼저 기록해 cleanup의 debate_abandoned를 막는다.
+    trackDebateCompleted({
+      table_id: isGuestFlow() ? 'guest' : tableId,
+      total_rounds: data.table.length,
+    });
+
+    openLoginAndStoreModalOrGoToDebateEndPage();
+  };
+
+  // DOCK의 작전 시간: 흐르는 주 타이머를 청중 화면에도 정지로 알린 뒤 모달을 연다.
+  const handleOpenDockTimeout = () => {
+    if (normalTimer.isAdditionalTimerOn) {
+      return;
+    }
+    if (timerType === 'TIME_BASED') {
+      const selected = prosConsSelected === 'PROS' ? timer1 : timer2;
+      if (selected.isRunning) {
+        handleTimerEvent(selected.pauseTimer, 'STOP');
+      }
+    } else if (normalTimer.isRunning) {
+      handleTimerEvent(normalTimer.pauseTimer, 'STOP');
+    }
+    normalTimer.handleChangeAdditionalTimer();
+  };
+
   // 로딩 또는 정상 상태에 맞는 타이머 화면을 렌더링한다.
   return (
     <>
@@ -453,48 +516,90 @@ function TimerPageSession() {
           {isLoading && <LoadingIndicator />}
           {!isLoading && !isError && data && (
             <div
+              ref={timerAreaRef}
               inert={isInputBlocked}
               aria-disabled={isInputBlocked}
               className={clsx(
-                'relative flex min-h-full w-full flex-col items-center justify-center space-y-[32px] pb-[66px] xl:space-y-[60px]',
+                'relative flex min-h-full w-full flex-col items-center justify-center',
+                // DOCK은 본문을 남은 공간에 맞춰 채우므로 하단 조작부와의 간격(space-y)을 두지 않음
+                !isDockLayout && 'space-y-[32px] pb-[66px] xl:space-y-[60px]',
                 bgColorMap[bg],
               )}
+              style={
+                isDockLayout ? { paddingBottom: dockReservedHeight } : undefined
+              }
             >
               {/* 타이머 두 개 + ENTER 버튼 */}
-              <TimerView
-                state={state}
-                onEvent={handleTimerEvent}
-                answerTime={controls.answerTime}
-                isAnswerTimeEnabled={controls.isAnswerTimeEnabled}
-                isInputBlocked={isInputBlocked}
-                pauseAdditionalRevision={pauseAdditionalRevision}
-              />
+              <div
+                style={
+                  isDockLayout && timerFit.width > 0
+                    ? {
+                        width: timerFit.width * timerFit.scale,
+                        height: timerFit.height * timerFit.scale,
+                      }
+                    : undefined
+                }
+              >
+                <div
+                  ref={timerContentRef}
+                  className={clsx(isDockLayout && 'w-max origin-top-left')}
+                  style={
+                    isDockLayout
+                      ? { transform: `scale(${timerFit.scale})` }
+                      : undefined
+                  }
+                >
+                  <TimerView
+                    state={state}
+                    onEvent={handleTimerEvent}
+                    answerTime={controls.answerTime}
+                    isAnswerTimeEnabled={controls.isAnswerTimeEnabled}
+                    answerTimerState={answerTimerState}
+                    onClickAnswerTimer={handleClickAnswerTimer}
+                    layout={timerControl.layout}
+                  />
+                </div>
+              </div>
+              {isDockLayout && (
+                <TimerDockControls
+                  state={state}
+                  onEvent={handleTimerEvent}
+                  isAnswerTimeEnabled={controls.isAnswerTimeEnabled}
+                  answerTimerState={answerTimerState}
+                  onClickAnswerTimer={handleClickAnswerTimer}
+                  isAutoHideEnabled={timerControl.autoHide}
+                  onOpenTimeout={handleOpenDockTimeout}
+                  onFinish={handleFinishDebate}
+                  onReservedHeightChange={setDockReservedHeight}
+                />
+              )}
               {/* Round control buttons on the bottom side */}
-              {data && (
+              {!isDockLayout && (
                 <RoundControlRow
                   table={data.table}
                   index={index}
                   goToOtherItem={goToOtherItem}
                   onEvent={handleTimerEvent}
-                  openDoneModal={() => {
-                    stopTimers();
-                    // 전체 화면 상태에서 토론을 끝낼 경우, 전체 화면을 비활성화
-                    if (isFullscreen) {
-                      setFullscreen(false);
-                    }
-
-                    // debate_completed 이벤트를 먼저 기록해 cleanup의 debate_abandoned를 막는다.
-                    trackDebateCompleted({
-                      table_id: isGuestFlow() ? 'guest' : tableId,
-                      total_rounds: data.table.length,
-                    });
-
-                    openLoginAndStoreModalOrGoToDebateEndPage();
-                  }}
+                  openDoneModal={handleFinishDebate}
                   className="absolute bottom-[66px] left-1/2 -translate-x-1/2"
                 />
               )}
             </div>
+          )}
+          {data && (
+            <TimeoutTimerModal
+              isOpen={normalTimer.isAdditionalTimerOn}
+              onClose={normalTimer.handleCloseAdditionalTimer}
+              pauseRevision={pauseAdditionalRevision}
+              usage={timeoutUsage.usage}
+              teamNames={{
+                PROS: t(data.info.prosTeamName),
+                CONS: t(data.info.consTeamName),
+              }}
+              onUsageStart={timeoutUsage.incrementCount}
+              onUsageElapse={timeoutUsage.addSeconds}
+              onUsageEdit={timeoutUsage.updateTeamUsage}
+            />
           )}
         </DefaultLayout.ContentContainer>
       </DefaultLayout>

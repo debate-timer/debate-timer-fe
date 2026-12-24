@@ -176,7 +176,9 @@ describe('토론 메뉴와 실제 제어 훅 조립', () => {
       'aria-pressed',
       'false',
     );
-    expect(screen.getByText('답변 시간: 비활성화')).toBeInTheDocument();
+    expect(
+      screen.getByRole('listitem', { name: '답변 시간: 비활성화' }),
+    ).toBeInTheDocument();
   });
   it('허용되지 않은 기능은 비활성으로 표시한다', async () => {
     const user = userEvent.setup();
