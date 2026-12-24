@@ -128,17 +128,27 @@ describe('설정 모달', () => {
     renderSettings(path);
     expect(screen.getByRole('button', { name: '설정' })).toBeInTheDocument();
   });
-  it('언어 선택과 음량 슬라이더만 표시되고 타이머 조작부·도크 설정은 노출하지 않는다', async () => {
+  it('타이머 조작부를 도크와 기존 배치 중에서 고르고, 도크일 때만 자동 숨기기를 켜고 끌 수 있다', async () => {
     const user = userEvent.setup();
     renderSettings();
     await user.click(screen.getByRole('button', { name: '설정' }));
 
+    const autoHide = screen.getByRole('button', { name: '도크 자동 숨기기' });
+    expect(autoHide).toHaveAttribute('aria-pressed', 'false');
+    await user.click(autoHide);
+    expect(autoHide).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: /타이머 조작부/ }));
+    await user.click(screen.getByRole('option', { name: '기존 배치' }));
     expect(
-      screen.getByRole('button', { name: /언어 선택/ }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('slider', { name: '음량' })).toBeInTheDocument();
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
-    expect(screen.queryByText(/도크|자동 숨김|조작부/)).not.toBeInTheDocument();
+      screen.queryByRole('button', { name: '도크 자동 숨기기' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '모달 닫기' }));
+    await user.click(screen.getByRole('button', { name: '설정' }));
+    expect(
+      screen.getByRole('button', { name: /타이머 조작부/ }),
+    ).toHaveTextContent('기존 배치');
   });
 });
 
