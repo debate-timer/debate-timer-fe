@@ -401,6 +401,10 @@ describe('작전 시간 모달 연결', () => {
       within(dialog).getByRole('button', { name: '작전 시간 닫기' }),
     );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // 모달을 닫으면 연 버튼으로 포커스를 돌려줌
+    expect(
+      screen.getByRole('button', { name: '작전 시간 사용' }),
+    ).toHaveFocus();
   });
 
   it('새로고침처럼 화면을 다시 열어도 저장된 팀 기록을 이어서 보여준다', async () => {

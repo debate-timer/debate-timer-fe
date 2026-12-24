@@ -46,7 +46,6 @@ export default function NormalTimer({
   };
   const {
     timer,
-    isAdditionalTimerOn,
     isRunning,
     startTimer,
     pauseTimer,
@@ -102,8 +101,8 @@ export default function NormalTimer({
             </span>
           )}
 
-          {/* 작전 시간 타이머 버튼 */}
-          {isAdditionalTimerAvailable && !isAdditionalTimerOn && (
+          {/* 작전 시간 타이머 버튼: 모달이 열린 동안에도 유지해 모달을 닫으면 이 버튼으로 포커스가 돌아오게 함 */}
+          {isAdditionalTimerAvailable && (
             <button
               type="button"
               onClick={handleChangeAdditionalTimer}
