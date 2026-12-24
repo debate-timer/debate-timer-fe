@@ -109,6 +109,7 @@ export default function TimeBasedTimerDock(props: TimeBasedTimerDockProps) {
             shortcut="Enter"
             disabled={!canSwitchCamp}
             onClick={onSwitchCamp}
+            isCompact={isCompact}
           />
           <DockPlayback
             tone="CONS"

@@ -3,7 +3,6 @@ import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GiPauseButton } from 'react-icons/gi';
 import Tooltip from '../../../components/Tooltip/Tooltip';
-import DTCheck from '../../../components/icons/Check';
 import DTLeftArrow from '../../../components/icons/LeftArrow';
 import DTPlay from '../../../components/icons/Play';
 import DTReset from '../../../components/icons/Reset';
@@ -33,7 +32,7 @@ const SUB_SURFACE_CLASS =
   'pointer-events-auto inline-flex min-h-14 items-center gap-2 rounded-[18px] bg-neutral-100/92 px-2 py-1.5 shadow-[0_4px_10px_-4px_rgb(0_0_0/0.12)] backdrop-blur-xs';
 
 const BUTTON_BASE_CLASS =
-  'inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-2xl border px-4 text-ui-label whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:cursor-not-allowed motion-reduce:transition-none';
+  'inline-flex h-11 shrink-0 items-center justify-center gap-1.5 border px-4 text-ui-label whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:cursor-not-allowed motion-reduce:transition-none';
 
 const BUTTON_COMPACT_CLASS = 'px-3';
 
@@ -47,6 +46,14 @@ const BUTTON_VARIANT_CLASS: Record<DockButtonVariant, string> = {
     'border-[1.5px] border-neutral-900 bg-white text-neutral-900 enabled:hover:bg-neutral-100 enabled:active:bg-neutral-200 disabled:border-neutral-300 disabled:text-neutral-400',
   finish:
     'border-brand-hover bg-brand text-neutral-900 enabled:hover:bg-brand-hover',
+};
+
+/** 보조 도크 버튼은 보조 도크 표면에 맞춰 모서리를 조금 더 작게 둠 */
+const BUTTON_RADIUS_CLASS: Record<DockButtonVariant, string> = {
+  primary: 'rounded-2xl',
+  sub: 'rounded-[13px]',
+  switch: 'rounded-2xl',
+  finish: 'rounded-2xl',
 };
 
 const BUTTON_PRESSED_CLASS =
@@ -196,6 +203,7 @@ export function DockButton(props: DockButtonProps) {
         onClick={onClick}
         className={clsx(
           BUTTON_BASE_CLASS,
+          BUTTON_RADIUS_CLASS[variant],
           isPressed ? BUTTON_PRESSED_CLASS : BUTTON_VARIANT_CLASS[variant],
           isCompact && BUTTON_COMPACT_CLASS,
         )}
@@ -220,7 +228,8 @@ export function DockPrevButton(props: DockTurnButtonsProps) {
 
   return (
     <DockButton
-      label={t('이전 차례')}
+      label={t('이전')}
+      ariaLabel={t('이전 차례')}
       icon={<DTLeftArrow className="size-5" aria-hidden="true" />}
       variant="primary"
       disabled={turn.isFirstRound}
@@ -237,8 +246,9 @@ export function DockNextButton(props: DockTurnButtonsProps) {
   if (turn.isLastRound) {
     return (
       <DockButton
-        label={t('토론 종료')}
-        icon={<DTCheck className="size-5" aria-hidden="true" />}
+        label={t('종료')}
+        ariaLabel={t('토론 종료')}
+        icon={<DTRightArrow className="size-5" aria-hidden="true" />}
         variant="finish"
         isIconAfter
         onClick={turn.onFinish}
@@ -249,7 +259,8 @@ export function DockNextButton(props: DockTurnButtonsProps) {
 
   return (
     <DockButton
-      label={t('다음 차례')}
+      label={t('다음')}
+      ariaLabel={t('다음 차례')}
       icon={<DTRightArrow className="size-5" aria-hidden="true" />}
       variant="primary"
       isIconAfter

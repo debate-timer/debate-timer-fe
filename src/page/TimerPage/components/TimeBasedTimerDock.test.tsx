@@ -103,6 +103,13 @@ describe('자유토론 타이머 도크(TimeBasedTimerDock)', () => {
     expect(props.onSwitchCamp).toHaveBeenCalledTimes(1);
   });
 
+  it('좁은 화면용 아이콘 전용 배치에서는 진영 전환 글자도 숨기고 접근성 이름은 유지한다', () => {
+    renderTimeBasedTimerDock({ isCompact: true });
+
+    const switchButton = screen.getByRole('button', { name: '진영 전환' });
+    expect(within(switchButton).getByText('진영 전환')).toHaveClass('sr-only');
+  });
+
   it('진영 전환에 마우스를 올리면 Enter 단축키만 보여준다', async () => {
     const user = userEvent.setup();
     renderTimeBasedTimerDock();

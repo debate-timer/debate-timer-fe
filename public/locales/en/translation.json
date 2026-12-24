@@ -590,5 +590,7 @@
   "하단 도크": "Bottom dock",
   "기존 배치": "Classic layout",
   "도크 자동 숨기기": "Auto-hide dock",
-  "타이머가 흐르는 동안 5초간 마우스·터치 입력이 없으면 도크를 숨겨요": "Hides the dock after 5 seconds without mouse or touch input while the timer runs"
+  "타이머가 흐르는 동안 5초간 마우스·터치 입력이 없으면 도크를 숨겨요": "Hides the dock after 5 seconds without mouse or touch input while the timer runs",
+  "이전": "Prev",
+  "종료": "End"
 }

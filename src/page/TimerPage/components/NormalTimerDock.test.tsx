@@ -84,6 +84,27 @@ describe('일반 타이머 도크(NormalTimerDock)', () => {
     expect(props.onToggleAnswerTimer).toHaveBeenCalledTimes(1);
   });
 
+  it('차례 이동 버튼은 짧은 글자(이전·다음·종료)로 표시하고 접근성 이름은 차례 이동·토론 종료로 유지한다', () => {
+    const { rerender, props } = renderNormalTimerDock();
+
+    expect(screen.getByRole('button', { name: '이전 차례' })).toHaveTextContent(
+      /^이전$/,
+    );
+    expect(screen.getByRole('button', { name: '다음 차례' })).toHaveTextContent(
+      /^다음$/,
+    );
+
+    rerender(
+      <NormalTimerDock
+        {...props}
+        turn={{ ...props.turn, isLastRound: true }}
+      />,
+    );
+    expect(screen.getByRole('button', { name: '토론 종료' })).toHaveTextContent(
+      /^종료$/,
+    );
+  });
+
   it('첫 차례에서는 이전 차례를 비활성화하고 마지막 차례에서는 다음 차례 자리에 토론 종료를 둔다', async () => {
     const user = userEvent.setup();
     const turn = {
