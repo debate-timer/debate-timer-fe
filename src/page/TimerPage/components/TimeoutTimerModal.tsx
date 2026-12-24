@@ -80,10 +80,17 @@ const INCREASE_TIME_OPTIONS: readonly TimeAdjustOption[] = [
 
 // 세로 여유가 부족한 넓은 화면(가로 928px 이상·세로 769px 이하)은 팀 기록을 오른쪽으로 보내는 2열 배치를 사용함
 const MODAL_BODY_CLASS =
-  'flex w-[min(720px,calc(100vw-48px))] flex-col gap-5 px-8 pt-6 pb-7 text-neutral-900 outline-none [@media(min-width:928px)_and_(max-height:769px)]:w-auto short:gap-3 short:px-5 short:pt-4 short:pb-4';
+  'flex w-[min(720px,calc(100vw-48px))] flex-col gap-5 px-5 pt-6 pb-7 md:px-8 text-neutral-900 outline-none [@media(min-width:928px)_and_(max-height:769px)]:w-auto short:gap-3 short:px-5 short:pt-4 short:pb-4';
 
 const MODAL_CONTENT_CLASS =
   'flex flex-col items-center gap-5 [@media(min-width:928px)_and_(max-height:769px)]:flex-row [@media(min-width:928px)_and_(max-height:769px)]:gap-8 short:gap-3';
+
+// 좁은 화면에서는 시간 조절 버튼이 잘리지 않도록 가용 너비 안에서 줄바꿈함
+const TIME_CONTROLS_CLASS =
+  'flex max-w-full flex-wrap items-center justify-center gap-2 md:gap-3 short:gap-2';
+
+const PLAY_PAUSE_SLOT_CLASS =
+  'flex basis-full justify-center max-md:order-first md:basis-auto';
 
 const TIMER_COLUMN_CLASS = 'flex flex-col items-center gap-5 short:gap-3';
 
@@ -91,7 +98,7 @@ const USAGE_COLUMN_CLASS =
   'flex w-full flex-col gap-2.5 [@media(min-width:928px)_and_(max-height:769px)]:w-[300px] [@media(min-width:928px)_and_(max-height:769px)]:shrink-0';
 
 const TEAM_GRID_CLASS =
-  'grid w-full grid-cols-2 gap-3 [@media(min-width:928px)_and_(max-height:769px)]:grid-cols-1';
+  'grid w-full grid-cols-1 gap-3 md:grid-cols-2 [@media(min-width:928px)_and_(max-height:769px)]:grid-cols-1';
 
 // 원형 타이머 지름: 1열은 제목·버튼·팀 기록 높이(약 450px)를, 2열은 제목·버튼 높이(약 280px)를 뺀 화면 높이에 맞춤
 const CIRCLE_WRAPPER_CLASS =
@@ -104,10 +111,10 @@ const CLOSE_BUTTON_CLASS =
   'flex size-11 items-center justify-center rounded-xl text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 motion-reduce:transition-none';
 
 const ADJUST_BUTTON_CLASS =
-  'h-13 min-w-22 rounded-2xl border border-neutral-300 bg-white px-4 text-ui-label text-neutral-800 tabular-nums shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 enabled:hover:border-neutral-400 enabled:hover:bg-neutral-50 enabled:active:bg-neutral-100 disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-50 disabled:text-neutral-300 disabled:shadow-none motion-reduce:transition-none short:h-11 short:min-w-16 short:px-2.5';
+  'h-11 min-w-14 rounded-2xl border border-neutral-300 bg-white px-2.5 text-ui-label md:h-13 md:min-w-22 md:px-4 text-neutral-800 tabular-nums shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 enabled:hover:border-neutral-400 enabled:hover:bg-neutral-50 enabled:active:bg-neutral-100 disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-50 disabled:text-neutral-300 disabled:shadow-none motion-reduce:transition-none short:h-11 short:min-w-16 short:px-2.5';
 
 const PLAY_PAUSE_BUTTON_CLASS =
-  'mx-3 flex size-18 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-white shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 enabled:hover:bg-neutral-700 disabled:cursor-not-allowed disabled:bg-neutral-300 short:mx-1.5 short:size-14';
+  'mx-1.5 flex size-14 shrink-0 md:mx-3 md:size-18 items-center justify-center rounded-full bg-neutral-900 text-white shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 enabled:hover:bg-neutral-700 disabled:cursor-not-allowed disabled:bg-neutral-300 short:mx-1.5 short:size-14';
 
 const TEAM_CARD_BASE_CLASS =
   'group relative flex flex-col gap-1.5 rounded-2xl border-[1.5px] px-3.5 pt-2.5 pb-3 transition-colors motion-reduce:transition-none';
@@ -651,32 +658,35 @@ function TimeoutTimerModalBody(props: TimeoutTimerModalBodyProps) {
               </CircularTimer>
             </div>
 
-            <div className="flex items-center justify-center gap-3 short:gap-2">
+            <div className={TIME_CONTROLS_CLASS}>
               {DECREASE_TIME_OPTIONS.map(renderAdjustButton)}
 
-              <Tooltip
-                content={playPauseLabel}
-                shortcut="Space"
-                placement="top"
-              >
-                <button
-                  type="button"
-                  aria-label={playPauseLabel}
-                  aria-pressed={isRunning}
-                  disabled={!isRunning && timer <= 0}
-                  onClick={handlePlayPauseClick}
-                  className={PLAY_PAUSE_BUTTON_CLASS}
+              {/* 768px 미만은 재생 버튼을 윗줄 가운데에, 시간 조절 버튼 네 개를 아랫줄에 둠 */}
+              <div className={PLAY_PAUSE_SLOT_CLASS}>
+                <Tooltip
+                  content={playPauseLabel}
+                  shortcut="Space"
+                  placement="top"
                 >
-                  {isRunning ? (
-                    <GiPauseButton className="size-7" aria-hidden="true" />
-                  ) : (
-                    <DTPlay
-                      className="size-6 translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  )}
-                </button>
-              </Tooltip>
+                  <button
+                    type="button"
+                    aria-label={playPauseLabel}
+                    aria-pressed={isRunning}
+                    disabled={!isRunning && timer <= 0}
+                    onClick={handlePlayPauseClick}
+                    className={PLAY_PAUSE_BUTTON_CLASS}
+                  >
+                    {isRunning ? (
+                      <GiPauseButton className="size-7" aria-hidden="true" />
+                    ) : (
+                      <DTPlay
+                        className="size-6 translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                </Tooltip>
+              </div>
 
               {INCREASE_TIME_OPTIONS.map(renderAdjustButton)}
             </div>
