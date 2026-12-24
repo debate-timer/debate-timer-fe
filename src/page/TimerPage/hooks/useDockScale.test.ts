@@ -37,6 +37,35 @@ describe('도크 배율 계산(computeDockScale)', () => {
     ).toEqual({ scale: 0.6, isCompact: true });
   });
 
+  it('아이콘 전용 배치의 폭을 알면 그 폭이 화면에 맞도록 화면 기준 배율 안에서 다시 키우거나 0.5배까지 줄인다', () => {
+    expect(
+      computeDockScale({
+        width: 700,
+        height: 900,
+        neededWidth: 1300,
+        compactWidth: 800,
+      }),
+    ).toEqual({ scale: 0.75, isCompact: true });
+
+    const narrow = computeDockScale({
+      width: 700,
+      height: 900,
+      neededWidth: 1300,
+      compactWidth: 1200,
+    });
+    expect(narrow.isCompact).toBe(true);
+    expect(narrow.scale).toBeCloseTo((700 - 32) / 1200);
+
+    expect(
+      computeDockScale({
+        width: 500,
+        height: 900,
+        neededWidth: 1300,
+        compactWidth: 1200,
+      }).scale,
+    ).toBe(0.5);
+  });
+
   it('측정 전(0)이면 화면 크기 기준 배율만 반환한다', () => {
     expect(
       computeDockScale({ width: 1440, height: 900, neededWidth: 0 }),

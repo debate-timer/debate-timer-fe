@@ -7,6 +7,8 @@ const MIN_SCALE = 0.75;
 const MAX_SCALE = 1.6;
 /** 화면 폭을 넘을 때 더 줄일 수 있는 최소 배율 */
 const MIN_FIT_SCALE = 0.6;
+/** 아이콘 전용 배치에서 줄일 수 있는 최소 배율 */
+const MIN_COMPACT_SCALE = 0.5;
 /** 도크 좌우에 남길 여백 합(px) */
 const HORIZONTAL_GUTTER = 32;
 
@@ -16,6 +18,8 @@ interface DockScaleInput {
   height: number;
   /** 배율을 적용하기 전 도크가 필요로 하는 가로 길이(px). 0이면 아직 측정 전 */
   neededWidth: number;
+  /** 아이콘 전용 배치에서 잰 도크 가로 길이(px). 알면 이 폭에 맞춰 배율을 다시 정함 */
+  compactWidth?: number;
 }
 
 export interface DockScaleResult {
@@ -33,9 +37,10 @@ function clamp(value: number, min: number, max: number) {
  * 화면 크기에 맞춘 도크 배율을 계산함.
  * 1440×900에서 1배로 두고 `min(가로/1440, 세로/900)`을 0.75~1.6배로 제한함.
  * 그 배율로 화면 폭을 넘으면 0.6배까지 줄이고, 그래도 넘치면 아이콘 전용 배치(`isCompact`)를 요청함.
+ * 아이콘 전용 배치의 폭을 알면 그 폭이 화면에 맞도록 0.5배~화면 기준 배율 안에서 다시 정함.
  */
 export function computeDockScale(input: DockScaleInput): DockScaleResult {
-  const { width, height, neededWidth } = input;
+  const { width, height, neededWidth, compactWidth = 0 } = input;
   const baseScale = clamp(
     Math.min(width / BASE_WIDTH, height / BASE_HEIGHT),
     MIN_SCALE,
@@ -58,7 +63,14 @@ export function computeDockScale(input: DockScaleInput): DockScaleResult {
     return { scale: fitScale, isCompact: false };
   }
 
-  return { scale: MIN_FIT_SCALE, isCompact: true };
+  if (compactWidth <= 0) {
+    return { scale: MIN_FIT_SCALE, isCompact: true };
+  }
+
+  return {
+    scale: clamp(available / compactWidth, MIN_COMPACT_SCALE, baseScale),
+    isCompact: true,
+  };
 }
 
 /**
@@ -105,6 +117,8 @@ export default function useDockScale(
           width: window.innerWidth,
           height: window.innerHeight,
           neededWidth: fullWidth || neededWidth,
+          // 아이콘 전용 배치에서 잰 폭으로 배율을 다시 맞춤
+          compactWidth: isCompactRef.current ? neededWidth : 0,
         });
         isCompactRef.current = next.isCompact;
         return current.scale === next.scale &&
