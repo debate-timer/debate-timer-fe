@@ -92,13 +92,19 @@ const meta: Meta<typeof NormalTimerDock> = {
     isRunning: true,
     isAnswerTimeEnabled: true,
     isAnswerTimerActive: false,
-    isAdditionalTimerAvailable: true,
     isTimeoutOpen: false,
     onStart: fn(),
     onPause: fn(),
     onReset: fn(),
     onToggleAnswerTimer: fn(),
     onOpenTimeoutModal: fn(),
+    turn: {
+      isFirstRound: false,
+      isLastRound: false,
+      onPrev: fn(),
+      onNext: fn(),
+      onFinish: fn(),
+    },
   },
   argTypes: {
     stance: {
@@ -139,13 +145,12 @@ export const NeutralPaused: Story = {
   },
 };
 
-export const SubFeaturesDisabled: Story = {
+export const AnswerTimeOff: Story = {
   args: {
     stance: 'PROS',
     isRunning: false,
     isAnswerTimeEnabled: false,
     isAnswerTimerActive: false,
-    isAdditionalTimerAvailable: false,
   },
 };
 
@@ -155,7 +160,6 @@ export const AnswerPopoverActive: Story = {
     isRunning: false,
     isAnswerTimeEnabled: true,
     isAnswerTimerActive: true,
-    isAdditionalTimerAvailable: true,
   },
 };
 

@@ -1,11 +1,16 @@
-import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
-import { IoAlarmSharp } from 'react-icons/io5';
+import { IoAlarmSharp, IoTimerOutline } from 'react-icons/io5';
 import DTExchange from '../../../components/icons/Exchange';
 import { TimeBasedStance } from '../../../types/type';
-import TimerPrimaryDock from './TimerPrimaryDock';
-import TimerSubDock, { TimerSubDockButton } from './TimerSubDock';
-import { TIME_BASED_DOCK_ROW_CLASS } from './timerDockStyles';
+import {
+  DockButton,
+  DockNextButton,
+  DockPlayback,
+  DockPrevButton,
+  DockSeparator,
+  TimerDockLayout,
+  type TimerDockTurnProps,
+} from './TimerDockParts';
 
 /** 자유토론 각 진영 타이머의 실행 상태 및 조작 콜백 */
 export interface TimeBasedCampDockControl {
@@ -19,26 +24,31 @@ export interface TimeBasedCampDockControl {
 export interface TimeBasedTimerDockProps {
   /** 현재 발언권이 선택된 진영 ('PROS' | 'CONS') */
   selectedStance: TimeBasedStance;
-  /** 찬성 타이머 상태 및 조작 콜백 */
   prosControl: TimeBasedCampDockControl;
-  /** 반대 타이머 상태 및 조작 콜백 */
   consControl: TimeBasedCampDockControl;
-  /** 상대 진영 완료 여부 등을 반영한 진영 전환 가능 여부 (!canSwitchCamp 시 전환 버튼 disabled) */
+  /** 상대 진영 완료 여부 등을 반영한 진영 전환 가능 여부 */
   canSwitchCamp: boolean;
-  /** 토론 메뉴에서 답변 시간 기능이 켜져 있는지 여부 */
+  /** 차례 이동·토론 종료 입력 */
+  turn: TimerDockTurnProps;
+  /** 토론 메뉴에서 답변 시간 기능이 켜져 있는지 여부 (꺼져 있으면 답변 시간 보조 도크를 숨김) */
   isAnswerTimeEnabled: boolean;
-  /** 현재 답변 시간 팝오버가 열려 있는지 여부 */
+  /** 답변 시간 타이머가 진행 중이거나 정지된 채 표시 중인지 여부 */
   isAnswerTimerActive: boolean;
+  /** 작전 시간 모달이 열려 있는지 여부 */
+  isTimeoutOpen?: boolean;
+  /** 좁은 화면에서 보조 버튼 글자를 숨기고 아이콘만 표시할지 여부 */
+  isCompact?: boolean;
   onSwitchCamp: () => void;
   onToggleAnswerTimer: () => void;
+  onOpenTimeoutModal: () => void;
   className?: string;
 }
 
 /**
- * 자유토론 타이머 하단에서 양쪽 진영의 주 도크(`TimerPrimaryDock`) 2개와
- * 중앙 보조 조작부(`TimerSubDock`) 1개를 3열로 조합해 제공하는 컴포넌트.
- * 비발언 진영 주 도크도 숨기지 않고 `disabled` 상태로 상시 노출해 레이아웃을 고정하며,
- * 중앙 서브 도크에는 `[답변 시간, 진영 전환]` 순서의 보조 버튼을 배치함.
+ * 자유토론 타이머(`TIME_BASED`)의 `DOCK` 조작부.
+ * 가운데 주 도크에 `[이전 차례 | 찬성 초기화·재생 · 진영 전환 · 반대 초기화·재생 | 다음 차례]`를 두고,
+ * 양옆 보조 도크에 작전 시간(왼쪽)·답변 시간(오른쪽)을 둠. 답변 시간을 진영 전환과 떼어 놓아 잘못 누르지 않게 함.
+ * 발언하지 않는 진영의 조작은 숨기지 않고 흐리게 비활성화하며, 진영 전환은 진한 테두리로 구분함.
  */
 export default function TimeBasedTimerDock(props: TimeBasedTimerDockProps) {
   const {
@@ -46,81 +56,91 @@ export default function TimeBasedTimerDock(props: TimeBasedTimerDockProps) {
     prosControl,
     consControl,
     canSwitchCamp,
+    turn,
     isAnswerTimeEnabled,
     isAnswerTimerActive,
+    isTimeoutOpen = false,
+    isCompact = false,
     onSwitchCamp,
     onToggleAnswerTimer,
+    onOpenTimeoutModal,
     className,
   } = props;
-
   const { t } = useTranslation();
 
   const isSelectedRunning =
     selectedStance === 'PROS' ? prosControl.isRunning : consControl.isRunning;
-  const isAnswerButtonDisabled =
-    !isAnswerTimeEnabled || (!isSelectedRunning && !isAnswerTimerActive);
 
   return (
-    <div
-      role="region"
+    <TimerDockLayout
       aria-label={t('자유토론 타이머 조작부')}
-      className={clsx(TIME_BASED_DOCK_ROW_CLASS, className)}
-    >
-      <TimerPrimaryDock
-        data-testid="pros-primary-dock"
-        aria-label={t('찬성 타이머 조작부')}
-        tone="PROS"
-        isRunning={prosControl.isRunning}
-        isDisabled={selectedStance !== 'PROS'}
-        onStart={prosControl.onStart}
-        onPause={prosControl.onPause}
-        onReset={prosControl.onReset}
-        playLabel={t('찬성 타이머 재생')}
-        pauseLabel={t('찬성 타이머 일시정지')}
-        resetLabel={t('찬성 타이머 초기화')}
-        playPauseShortcut="Space"
-        resetShortcut="R"
-      />
-
-      <TimerSubDock data-testid="center-sub-dock" aria-label={t('보조 조작부')}>
-        <TimerSubDockButton
-          aria-label={t('답변 시간')}
-          tooltipContent={t('답변 시간')}
-          shortcut="Shift"
-          isActive={isAnswerTimerActive}
-          disabled={isAnswerButtonDisabled}
-          onClick={onToggleAnswerTimer}
-        >
-          <IoAlarmSharp className="size-5" aria-hidden="true" />
-          <span>{t('답변 시간')}</span>
-        </TimerSubDockButton>
-        <TimerSubDockButton
-          aria-label={t('진영 전환')}
-          tooltipContent={t('진영 전환')}
-          shortcut="Enter"
-          disabled={!canSwitchCamp}
-          onClick={onSwitchCamp}
-        >
-          <DTExchange className="size-5" aria-hidden="true" />
-          <span>{t('진영 전환')}</span>
-        </TimerSubDockButton>
-      </TimerSubDock>
-
-      <TimerPrimaryDock
-        data-testid="cons-primary-dock"
-        aria-label={t('반대 타이머 조작부')}
-        tone="CONS"
-        isRunning={consControl.isRunning}
-        isDisabled={selectedStance !== 'CONS'}
-        onStart={consControl.onStart}
-        onPause={consControl.onPause}
-        onReset={consControl.onReset}
-        playLabel={t('반대 타이머 재생')}
-        pauseLabel={t('반대 타이머 일시정지')}
-        resetLabel={t('반대 타이머 초기화')}
-        playPauseShortcut="Space"
-        resetShortcut="R"
-      />
-    </div>
+      className={className}
+      left={
+        <DockButton
+          label={t('작전 시간')}
+          icon={<IoTimerOutline className="size-5" aria-hidden="true" />}
+          variant="sub"
+          isPressed={isTimeoutOpen}
+          onClick={onOpenTimeoutModal}
+          isCompact={isCompact}
+        />
+      }
+      primary={
+        <>
+          <DockPrevButton turn={turn} isCompact={isCompact} />
+          <DockSeparator />
+          <DockPlayback
+            tone="PROS"
+            isRunning={prosControl.isRunning}
+            isDisabled={selectedStance !== 'PROS'}
+            onStart={prosControl.onStart}
+            onPause={prosControl.onPause}
+            onReset={prosControl.onReset}
+            labels={{
+              reset: t('찬성 타이머 초기화'),
+              play: t('찬성 타이머 재생'),
+              pause: t('찬성 타이머 일시정지'),
+            }}
+          />
+          <DockButton
+            label={t('진영 전환')}
+            icon={<DTExchange className="size-5" aria-hidden="true" />}
+            variant="switch"
+            shortcut="Enter"
+            disabled={!canSwitchCamp}
+            onClick={onSwitchCamp}
+          />
+          <DockPlayback
+            tone="CONS"
+            isRunning={consControl.isRunning}
+            isDisabled={selectedStance !== 'CONS'}
+            onStart={consControl.onStart}
+            onPause={consControl.onPause}
+            onReset={consControl.onReset}
+            labels={{
+              reset: t('반대 타이머 초기화'),
+              play: t('반대 타이머 재생'),
+              pause: t('반대 타이머 일시정지'),
+            }}
+          />
+          <DockSeparator />
+          <DockNextButton turn={turn} isCompact={isCompact} />
+        </>
+      }
+      right={
+        isAnswerTimeEnabled && (
+          <DockButton
+            label={t('답변 시간')}
+            icon={<IoAlarmSharp className="size-5" aria-hidden="true" />}
+            variant="sub"
+            shortcut="Shift"
+            isPressed={isAnswerTimerActive}
+            disabled={!isSelectedRunning && !isAnswerTimerActive}
+            onClick={onToggleAnswerTimer}
+            isCompact={isCompact}
+          />
+        )
+      }
+    />
   );
 }
