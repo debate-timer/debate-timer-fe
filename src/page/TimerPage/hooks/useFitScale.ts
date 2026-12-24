@@ -4,6 +4,8 @@ import { type RefObject, useLayoutEffect, useState } from 'react';
 const HORIZONTAL_GUTTER = 48;
 /** 본문 위아래에 남길 여백 합(px) */
 const VERTICAL_GUTTER = 32;
+/** 남은 공간을 꽉 채우면 부담스러우므로 최대 배율의 이 비율까지만 키움 */
+const FIT_RATIO = 0.85;
 /** 아무리 좁아도 이 배율 아래로는 줄이지 않음 */
 const MIN_FIT_SCALE = 0.4;
 
@@ -20,7 +22,7 @@ interface FitScaleInput {
 
 /**
  * 타이머 본문을 남은 공간에 맞춰 비율 유지로 확대·축소할 배율을 계산함.
- * 하단 비움 영역과 위아래·좌우 여백을 뺀 공간에서 가로·세로 중 먼저 닿는 쪽에 맞추고, 최소 0.4배로 제한함.
+ * 하단 비움 영역과 위아래·좌우 여백을 뺀 공간에서 가로·세로 중 먼저 닿는 쪽에 맞춘 최대 배율의 85%를 쓰고, 최소 0.4배로 제한함.
  */
 export function computeFitScale(input: FitScaleInput): number {
   const {
@@ -40,7 +42,7 @@ export function computeFitScale(input: FitScaleInput): number {
 
   return Math.max(
     MIN_FIT_SCALE,
-    Math.min(width / contentWidth, height / contentHeight),
+    Math.min(width / contentWidth, height / contentHeight) * FIT_RATIO,
   );
 }
 

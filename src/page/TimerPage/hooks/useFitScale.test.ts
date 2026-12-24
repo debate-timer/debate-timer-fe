@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { computeFitScale } from './useFitScale';
 
 describe('타이머 본문 채우기 배율(computeFitScale)', () => {
-  it('남은 공간에서 가로·세로 중 먼저 닿는 쪽에 맞춰 비율을 유지한 채 키운다', () => {
-    // 가용 1872×(1003-128-32=843) 안에 800×500 본문 → 세로 기준 1.686배
+  it('남은 공간에서 가로·세로 중 먼저 닿는 쪽에 맞춘 최대 배율의 85%로 비율을 유지한 채 키운다', () => {
+    // 가용 1872×(1003-128-32=843) 안에 800×500 본문: 세로 기준 최대 1.686배의 85%
     expect(
       computeFitScale({
         availableWidth: 1920,
@@ -12,7 +12,7 @@ describe('타이머 본문 채우기 배율(computeFitScale)', () => {
         contentWidth: 800,
         contentHeight: 500,
       }),
-    ).toBeCloseTo(843 / 500);
+    ).toBeCloseTo((843 / 500) * 0.85);
   });
 
   it('공간이 부족하면 줄이되 0.4배 아래로는 줄이지 않는다', () => {
@@ -24,7 +24,7 @@ describe('타이머 본문 채우기 배율(computeFitScale)', () => {
         contentWidth: 830,
         contentHeight: 500,
       }),
-    ).toBeCloseTo((593 - 108 - 32) / 500);
+    ).toBeCloseTo(((593 - 108 - 32) / 500) * 0.85);
     expect(
       computeFitScale({
         availableWidth: 200,
