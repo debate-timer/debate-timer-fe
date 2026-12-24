@@ -27,6 +27,8 @@ interface TimeBasedTimerProps {
   teamName: string;
   item: TimeBoxInfo;
   answerTimer: ReactNode;
+  /** 원형 타이머 우상단에 겹쳐 표시할 답변 시간 원형 게이지 */
+  answerBadge?: ReactNode;
 }
 
 export default function TimeBasedTimer({
@@ -36,6 +38,7 @@ export default function TimeBasedTimer({
   teamName,
   item,
   answerTimer,
+  answerBadge,
 }: TimeBasedTimerProps) {
   const { t } = useTranslation();
   const {
@@ -137,6 +140,7 @@ export default function TimeBasedTimer({
         stance={prosCons}
         strokeWidth={getStrokeWidth()}
         className="size-[400px] xl:size-[560px]"
+        overlay={answerBadge}
       >
         {/* 1회당 발언 시간 X */}
         {!isSpeakingTimerMode && (

@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { SocketEventType } from '../../../apis/sockets/type';
 import DTExchange from '../../../components/icons/Exchange';
-import { useAnswerTimer } from '../hooks/useAnswerTimer';
+import { AnswerTimerOwner, useAnswerTimer } from '../hooks/useAnswerTimer';
 import { TimerPageLogics } from '../hooks/useTimerPageState';
 import { TimeoutUsageControls } from '../hooks/useTimeoutUsage';
+import AnswerTimeBadge from './AnswerTimeBadge';
 import AnswerTimeTimer from './AnswerTimeTimer';
 import NormalTimer from './NormalTimer';
 import TimeBasedTimer from './TimeBasedTimer';
@@ -56,6 +57,19 @@ export default function TimerView(props: TimerViewProps) {
     timer2,
   });
 
+  const renderAnswerBadge = (
+    owner: AnswerTimerOwner,
+    isMainRunning: boolean,
+  ) =>
+    isAnswerTimeEnabled ? (
+      <AnswerTimeBadge
+        owner={owner}
+        answerTime={answerTime}
+        answerTimerState={answerTimerState}
+        onClick={() => handleClickAnswerTimer(owner, isMainRunning)}
+      />
+    ) : null;
+
   // 일반 타이머
   if (data && data.table[index].boxType === 'NORMAL') {
     return (
@@ -88,11 +102,11 @@ export default function TimerView(props: TimerViewProps) {
             onUsageEdit={timeoutUsage.updateTeamUsage}
           />
         }
+        answerBadge={renderAnswerBadge('NORMAL', normalTimer.isRunning)}
         answerTimer={
           <AnswerTimeTimer
             isEnabled={isAnswerTimeEnabled}
             owner="NORMAL"
-            answerTime={answerTime}
             answerTimerState={answerTimerState}
             isMainTimerRunning={normalTimer.isRunning}
             onClick={handleClickAnswerTimer}
@@ -133,11 +147,11 @@ export default function TimerView(props: TimerViewProps) {
           }
           prosCons="PROS"
           teamName={data.info.prosTeamName}
+          answerBadge={renderAnswerBadge('PROS', timer1.isRunning)}
           answerTimer={
             <AnswerTimeTimer
               isEnabled={isAnswerTimeEnabled}
               owner="PROS"
-              answerTime={answerTime}
               answerTimerState={answerTimerState}
               isMainTimerRunning={timer1.isRunning}
               onClick={handleClickAnswerTimer}
@@ -179,11 +193,11 @@ export default function TimerView(props: TimerViewProps) {
           }
           prosCons="CONS"
           teamName={data.info.consTeamName}
+          answerBadge={renderAnswerBadge('CONS', timer2.isRunning)}
           answerTimer={
             <AnswerTimeTimer
               isEnabled={isAnswerTimeEnabled}
               owner="CONS"
-              answerTime={answerTime}
               answerTimerState={answerTimerState}
               isMainTimerRunning={timer2.isRunning}
               onClick={handleClickAnswerTimer}

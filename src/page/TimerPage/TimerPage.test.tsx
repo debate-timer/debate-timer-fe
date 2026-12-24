@@ -407,6 +407,24 @@ describe('작전 시간 모달 연결', () => {
     ).toHaveFocus();
   });
 
+  it('답변 시간을 시작하면 원형 타이머 우상단 게이지로 표시하고 같은 자리 버튼으로 정지한다', async () => {
+    const user = userEvent.setup();
+    renderTimerPage('guest');
+
+    await user.click(await screen.findByRole('button', { name: '재생' }));
+    await user.click(
+      screen.getByRole('button', { name: '답변시간 타이머 시작' }),
+    );
+
+    expect(
+      screen.getByRole('button', { name: /^답변 시간 \d+초$/ }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '답변 시간 정지' }));
+    expect(
+      screen.getByRole('button', { name: /^답변 시간 \d+초 정지됨$/ }),
+    ).toBeInTheDocument();
+  });
+
   it('새로고침처럼 화면을 다시 열어도 저장된 팀 기록을 이어서 보여준다', async () => {
     localStorage.setItem(
       'TimeoutUsage:guest',

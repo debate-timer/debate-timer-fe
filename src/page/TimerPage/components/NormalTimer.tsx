@@ -27,6 +27,8 @@ interface NormalTimerProps {
   item: TimeBoxInfo;
   teamName: string | null;
   answerTimer: ReactNode;
+  /** 원형 타이머 우상단에 겹쳐 표시할 답변 시간 원형 게이지 */
+  answerBadge?: ReactNode;
   /** 작전 시간 사용 버튼으로 여는 작전 시간 모달 */
   timeoutTimer: ReactNode;
 }
@@ -37,6 +39,7 @@ export default function NormalTimer({
   item,
   teamName,
   answerTimer,
+  answerBadge,
   timeoutTimer,
 }: NormalTimerProps) {
   const { t } = useTranslation();
@@ -144,6 +147,7 @@ export default function NormalTimer({
           stance={item.stance}
           strokeWidth={getStrokeWidth()}
           className="aspect-square w-full"
+          overlay={answerBadge}
         >
           <span
             className={clsx(

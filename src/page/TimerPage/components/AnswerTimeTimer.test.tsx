@@ -6,7 +6,6 @@ describe('답변 시간 타이머', () => {
   it('설정을 끄면 버튼을 숨기고 다시 켜면 표시한다', () => {
     const props = {
       owner: 'NORMAL' as const,
-      answerTime: 30,
       answerTimerState: null,
       isMainTimerRunning: true,
       onClick: vi.fn(),
@@ -30,7 +29,6 @@ describe('답변 시간 타이머', () => {
     render(
       <AnswerTimeTimer
         owner="PROS"
-        answerTime={30}
         answerTimerState={null}
         isMainTimerRunning={false}
         onClick={vi.fn()}
@@ -41,4 +39,26 @@ describe('답변 시간 타이머', () => {
       screen.getByRole('button', { name: '답변시간 타이머 시작' }),
     ).toBeDisabled();
   });
+
+  it.each([
+    ['running', '답변 시간 정지'],
+    ['stopped', '답변 시간 닫기'],
+  ] as const)(
+    '답변 시간이 %s 상태면 진행 막대 대신 같은 자리의 버튼으로 %s 조작을 제공한다',
+    (status, label) => {
+      const handleClick = vi.fn();
+      render(
+        <AnswerTimeTimer
+          owner="NORMAL"
+          answerTimerState={{ owner: 'NORMAL', status, elapsedTime: 12 }}
+          isMainTimerRunning
+          onClick={handleClick}
+        />,
+      );
+
+      screen.getByRole('button', { name: label }).click();
+      expect(handleClick).toHaveBeenCalledWith('NORMAL', true);
+      expect(screen.queryByText(/12\.0초/)).not.toBeInTheDocument();
+    },
+  );
 });
