@@ -76,10 +76,13 @@ export function computeDockScale(input: DockScaleInput): DockScaleResult {
 /**
  * 도크 요소가 필요로 하는 가로 길이를 측정해 화면 크기 기준 배율과 아이콘 전용 여부를 반환하는 훅.
  * `measureRef`에는 도크 배치 요소(`TimerDockLayout`) 또는 그것을 감싼 요소를 연결함.
+ * 안쪽 도크만 바뀌어 바깥 크기가 그대로인 경우를 위해 `measureKey`가 바뀌면 다시 잼.
  * 아이콘 전용 배치로 바뀐 뒤에도 같은 기준(글자 포함 폭)으로 판단해 두 상태가 번갈아 바뀌지 않게 함.
  */
 export default function useDockScale(
   measureRef: RefObject<HTMLElement | null>,
+  /** 안쪽 도크가 바뀌는 값(타이머 종류 등). 바뀌면 다시 잼 */
+  measureKey?: string,
 ): DockScaleResult {
   const [result, setResult] = useState<DockScaleResult>({
     scale: 1,
@@ -94,6 +97,12 @@ export default function useDockScale(
     }
 
     let fullWidth = 0;
+    // 아이콘 전용 배치 중에 안쪽 도크가 바뀌면 글자를 포함한 폭을 알 수 없으므로 글자 배치로 되돌려 다시 잼
+    const shouldRestoreLabels = isCompactRef.current;
+    if (shouldRestoreLabels) {
+      isCompactRef.current = false;
+      setResult((current) => ({ ...current, isCompact: false }));
+    }
 
     const measure = () => {
       // 도크 배치(좌·주·우 세 칸) 요소. 감싼 요소를 넘겨도 안쪽 배치를 찾아 잼
@@ -128,16 +137,23 @@ export default function useDockScale(
       );
     };
 
-    measure();
+    if (!shouldRestoreLabels) {
+      measure();
+    }
     const observer = new ResizeObserver(measure);
     observer.observe(element);
+    // 글자 표시가 바뀌면 바깥 크기는 그대로이고 주 도크 폭만 바뀌므로 주 도크도 관찰함
+    const primarySurface = element.querySelector('[role="toolbar"]');
+    if (primarySurface) {
+      observer.observe(primarySurface);
+    }
     window.addEventListener('resize', measure);
 
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [measureRef]);
+  }, [measureRef, measureKey]);
 
   return result;
 }

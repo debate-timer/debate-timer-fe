@@ -1,6 +1,7 @@
 import GlobalSettingsProvider from '../../components/GlobalSettingsProvider/GlobalSettingsProvider';
 import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -558,6 +559,33 @@ describe('DOCK 레이아웃 연결', () => {
     expect(
       within(dock).getByRole('button', { name: '재생' }),
     ).toBeInTheDocument();
+  });
+
+  it('자동 숨김으로 도크가 숨으면 도크 버튼을 키보드로도 조작할 수 없게 하고 안에 있던 포커스를 뺀다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    localStorage.setItem('guest-settings-timer-control-auto-hide', 'true');
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderTimerPage('guest');
+
+    const dock = await screen.findByRole('region', {
+      name: '일반 타이머 조작부',
+    });
+    const playButton = within(dock).getByRole('button', { name: '재생' });
+    await user.click(playButton);
+    await user.unhover(playButton);
+    within(dock).getByRole('button', { name: '다음 차례' }).focus();
+
+    act(() => {
+      vi.advanceTimersByTime(5100);
+    });
+
+    const dockWrapper = screen.getByTestId('timer-dock');
+    expect(dockWrapper).toHaveAttribute('data-hidden', 'true');
+    expect(dockWrapper).toHaveAttribute('inert');
+    expect(dockWrapper).not.toContainElement(
+      document.activeElement as HTMLElement,
+    );
+    vi.useRealTimers();
   });
 
   it('자유토론은 본문 ENTER 버튼 없이 도크의 진영 전환으로 발언권을 넘기고 마지막 차례에 토론 종료를 둔다', async () => {

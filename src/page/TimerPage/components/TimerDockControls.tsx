@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SocketEventType } from '../../../apis/sockets/type';
 import useThrottle from '../../../hooks/useThrottle';
 import { AnswerTimerOwner, AnswerTimerState } from '../hooks/useAnswerTimer';
@@ -67,11 +67,15 @@ export default function TimerDockControls(props: TimerDockControlsProps) {
     switchCamp,
     canSwitchCamp,
   } = state;
-  const measureRef = useRef<HTMLDivElement | null>(null);
-  const { scale, isCompact } = useDockScale(measureRef);
-  const handleRoundControl = useThrottle(onEvent, ROUND_CONTROL_COOLDOWN_MS);
-
   const boxType = data?.table[index]?.boxType;
+  const measureRef = useRef<HTMLDivElement | null>(null);
+  // 차례 이동으로 도크 종류가 바뀌면 바깥 크기가 같아도 다시 잼
+  const { scale, isCompact } = useDockScale(measureRef, boxType);
+  const handleRoundControl = useThrottle(onEvent, ROUND_CONTROL_COOLDOWN_MS);
+  const [isShortViewport, setIsShortViewport] = useState(
+    () => window.innerHeight <= SHORT_VIEWPORT_MAX_HEIGHT,
+  );
+
   const isTimeBased = boxType === 'TIME_BASED';
   const selectedTimer = prosConsSelected === 'PROS' ? timer1 : timer2;
   const isMainRunning = isTimeBased
@@ -88,15 +92,36 @@ export default function TimerDockControls(props: TimerDockControlsProps) {
     isBlocked: normalTimer.isAdditionalTimerOn,
   });
 
+  // 화면 높이가 500px 경계를 넘으면 도크 아래 여백(`short:`)이 바뀌므로 예약 높이도 다시 계산함
   useEffect(() => {
-    const gap =
-      window.innerHeight <= SHORT_VIEWPORT_MAX_HEIGHT
-        ? DOCK_BOTTOM_GAP_SHORT
-        : DOCK_BOTTOM_GAP;
+    const handleResize = () =>
+      setIsShortViewport(window.innerHeight <= SHORT_VIEWPORT_MAX_HEIGHT);
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
+    const gap = isShortViewport ? DOCK_BOTTOM_GAP_SHORT : DOCK_BOTTOM_GAP;
     onReservedHeightChange(
       isAutoHideEnabled ? gap : Math.round(DOCK_BASE_HEIGHT * scale + gap * 2),
     );
-  }, [isAutoHideEnabled, onReservedHeightChange, scale]);
+  }, [isAutoHideEnabled, isShortViewport, onReservedHeightChange, scale]);
+
+  // 숨긴 도크 안에 포커스가 남아 있으면 보이지 않는 버튼이 키보드로 눌리지 않도록 뺌
+  useEffect(() => {
+    if (!isHidden) {
+      return;
+    }
+
+    const activeElement = document.activeElement;
+    if (
+      activeElement instanceof HTMLElement &&
+      measureRef.current?.contains(activeElement)
+    ) {
+      activeElement.blur();
+    }
+  }, [isHidden]);
 
   if (!data || (boxType !== 'NORMAL' && boxType !== 'TIME_BASED')) {
     return null;
@@ -117,6 +142,8 @@ export default function TimerDockControls(props: TimerDockControlsProps) {
         ref={measureRef}
         data-testid="timer-dock"
         data-hidden={isHidden}
+        // 숨긴 도크는 Tab 이동과 키보드 실행에서도 제외함
+        inert={isHidden}
         onPointerEnter={dockHandlers.onPointerEnter}
         onPointerLeave={dockHandlers.onPointerLeave}
         // 배율만큼 넓힌 뒤 축소해 화면 폭 전체에서 주 도크가 가운데에 오도록 함
