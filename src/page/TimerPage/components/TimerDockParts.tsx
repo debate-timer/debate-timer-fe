@@ -7,6 +7,7 @@ import DTLeftArrow from '../../../components/icons/LeftArrow';
 import DTPlay from '../../../components/icons/Play';
 import DTReset from '../../../components/icons/Reset';
 import DTRightArrow from '../../../components/icons/RightArrow';
+import releasePointerFocus from '../util/releasePointerFocus';
 
 /** 주 타이머 재생 버튼의 강조 색상 톤 */
 export type DockPlaybackTone = 'PROS' | 'CONS' | 'NEUTRAL';
@@ -200,7 +201,10 @@ export function DockButton(props: DockButtonProps) {
         aria-pressed={isPressed}
         aria-keyshortcuts={shortcut}
         disabled={disabled}
-        onClick={onClick}
+        onClick={(event) => {
+          releasePointerFocus(event);
+          onClick();
+        }}
         className={clsx(
           BUTTON_BASE_CLASS,
           BUTTON_RADIUS_CLASS[variant],
@@ -313,7 +317,10 @@ export function DockPlayback(props: DockPlaybackProps) {
           aria-label={resetLabel}
           aria-keyshortcuts="R"
           disabled={isDisabled}
-          onClick={onReset}
+          onClick={(event) => {
+            releasePointerFocus(event);
+            onReset();
+          }}
           className={RESET_BUTTON_CLASS}
         >
           <DTReset className="size-5" aria-hidden="true" />
@@ -326,7 +333,14 @@ export function DockPlayback(props: DockPlaybackProps) {
           aria-pressed={isRunning}
           aria-keyshortcuts="Space"
           disabled={isDisabled}
-          onClick={isRunning ? onPause : onStart}
+          onClick={(event) => {
+            releasePointerFocus(event);
+            if (isRunning) {
+              onPause();
+            } else {
+              onStart();
+            }
+          }}
           className={clsx(PLAY_BUTTON_CLASS, PLAY_TONE_CLASS[tone])}
         >
           {isRunning ? (

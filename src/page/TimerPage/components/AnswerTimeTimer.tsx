@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { AnswerTimerOwner, AnswerTimerState } from '../hooks/useAnswerTimer';
+import releasePointerFocus from '../util/releasePointerFocus';
 
 const ANSWER_BUTTON_CLASS =
   'flex h-[40px] w-[168px] shrink-0 items-center justify-center rounded-[44px] border bg-default-white leading-none font-semibold disabled:cursor-not-allowed xl:w-[208px]';
@@ -53,7 +54,10 @@ export default function AnswerTimeTimer(props: AnswerTimeTimerProps) {
         disabled={
           ownState === 'resetting' || (!isActive && !isMainTimerRunning)
         }
-        onClick={() => onClick(owner, isMainTimerRunning)}
+        onClick={(event) => {
+          releasePointerFocus(event);
+          onClick(owner, isMainTimerRunning);
+        }}
       >
         {label}
       </button>

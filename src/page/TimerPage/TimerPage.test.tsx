@@ -533,6 +533,33 @@ describe('DOCK 레이아웃 연결', () => {
     ).toBeInTheDocument();
   });
 
+  it('도크 버튼이나 답변 시간 게이지를 마우스로 누른 뒤 Space를 누르면 누른 버튼이 아니라 주 타이머를 멈춘다', async () => {
+    const user = userEvent.setup();
+    renderTimerPage('guest');
+
+    const dock = await screen.findByRole('region', {
+      name: '일반 타이머 조작부',
+    });
+    await user.click(within(dock).getByRole('button', { name: '재생' }));
+    await user.click(
+      within(dock).getByRole('button', { name: '답변 시간 타이머' }),
+    );
+    await user.keyboard(' ');
+    expect(
+      within(dock).getByRole('button', { name: '재생' }),
+    ).toBeInTheDocument();
+
+    await user.click(within(dock).getByRole('button', { name: '재생' }));
+    await user.click(
+      within(dock).getByRole('button', { name: '답변 시간 타이머' }),
+    );
+    await user.click(screen.getByRole('button', { name: /^답변 시간 \d+초$/ }));
+    await user.keyboard(' ');
+    expect(
+      within(dock).getByRole('button', { name: '재생' }),
+    ).toBeInTheDocument();
+  });
+
   it('자유토론은 본문 ENTER 버튼 없이 도크의 진영 전환으로 발언권을 넘기고 마지막 차례에 토론 종료를 둔다', async () => {
     const user = userEvent.setup();
     renderTimerPage('guest');

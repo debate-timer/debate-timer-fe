@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { AnswerTimerOwner, AnswerTimerState } from '../hooks/useAnswerTimer';
+import releasePointerFocus from '../util/releasePointerFocus';
 
 /** 답변 시간 원형 게이지(`AnswerTimeBadge`) 컴포넌트 Props */
 interface AnswerTimeBadgeProps {
@@ -65,7 +66,10 @@ export default function AnswerTimeBadge(props: AnswerTimeBadgeProps) {
           ? t('답변 시간 {{seconds}}초 정지됨', { seconds })
           : t('답변 시간 {{seconds}}초', { seconds })
       }
-      onClick={onClick}
+      onClick={(event) => {
+        releasePointerFocus(event);
+        onClick();
+      }}
       className={clsx(
         BADGE_BASE_CLASS,
         isClosing && 'animate-answer-badge-out',
