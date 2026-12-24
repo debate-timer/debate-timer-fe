@@ -336,3 +336,99 @@ describe('타이머 종료·로그아웃 화면 연결', () => {
     expect(screen.getByRole('button', { name: '토론 메뉴' })).toBeDisabled();
   });
 });
+
+describe('작전 시간 모달 연결', () => {
+  const GUEST_TABLE = {
+    id: -1,
+    info: {
+      name: '게스트',
+      agenda: '주제',
+      prosTeamName: '찬성',
+      consTeamName: '반대',
+    },
+    table: [
+      {
+        boxType: 'NORMAL',
+        stance: 'PROS',
+        speechType: '입론',
+        speaker: null,
+        bell: null,
+        time: 60,
+        timePerTeam: null,
+        timePerSpeaking: null,
+      },
+    ],
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('isVisited', 'true');
+    sessionStorage.setItem('DebateTableData', JSON.stringify(GUEST_TABLE));
+  });
+
+  it('작전 시간 사용 버튼으로 모달을 열면 주 타이머를 멈추고 팀 기록을 시간표별로 저장한다', async () => {
+    const user = userEvent.setup();
+    renderTimerPage('guest');
+
+    await user.click(await screen.findByRole('button', { name: '재생' }));
+    await user.click(screen.getByRole('button', { name: '작전 시간 사용' }));
+
+    const dialog = await screen.findByRole('dialog', { name: '작전 시간' });
+    expect(screen.getByRole('button', { name: '재생' })).toBeInTheDocument();
+
+    await user.click(
+      within(dialog).getByRole('button', { name: '찬성 팀 작전 시간 선택' }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: '+30초' }));
+    await user.click(
+      within(dialog).getByRole('button', { name: '작전 시간 재생' }),
+    );
+
+    expect(
+      within(dialog).getByRole('button', {
+        name: '찬성 팀 사용 횟수 1회 수정',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      JSON.parse(localStorage.getItem('TimeoutUsage:guest') ?? '{}'),
+    ).toEqual({
+      PROS: { count: 1, seconds: 0 },
+      CONS: { count: 0, seconds: 0 },
+    });
+
+    await user.click(
+      within(dialog).getByRole('button', { name: '작전 시간 닫기' }),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // 모달을 닫으면 연 버튼으로 포커스를 돌려줌
+    expect(
+      screen.getByRole('button', { name: '작전 시간 사용' }),
+    ).toHaveFocus();
+  });
+
+  it('새로고침처럼 화면을 다시 열어도 저장된 팀 기록을 이어서 보여준다', async () => {
+    localStorage.setItem(
+      'TimeoutUsage:guest',
+      JSON.stringify({
+        PROS: { count: 0, seconds: 0 },
+        CONS: { count: 3, seconds: 125 },
+      }),
+    );
+    const user = userEvent.setup();
+    renderTimerPage('guest');
+
+    await user.click(
+      await screen.findByRole('button', { name: '작전 시간 사용' }),
+    );
+
+    expect(
+      await screen.findByRole('button', { name: '반대 팀 사용 횟수 3회 수정' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: '반대 팀 누적 사용 시간 2분 5초 수정',
+      }),
+    ).toBeInTheDocument();
+  });
+});

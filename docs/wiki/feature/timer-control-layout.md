@@ -27,7 +27,7 @@
 
 1. 타이머 화면은 [전역 설정](settings.md#타이머-조작부-레이아웃과-도크-자동-숨김-목표)의 `timerControl.layout` 적용값에 따라 `CLASSIC` 또는 `DOCK`을 렌더링함.
 2. 타이머 실행 중에 레이아웃을 `CLASSIC` ↔ `DOCK`으로 변경하면 진행 중인 타이머·차례·보조 상태를 초기화하지 않고 유지한 채 즉시 조작부 UI만 전환함.
-3. 도크 통합, 답변 시간 팝오버화, 작전 시간 모달화, 도크 자동 숨김, 도크 버튼 공용 툴팁 적용은 모두 `DOCK` 전용임. `CLASSIC`은 현행 UI와 동작을 변경하지 않음.
+3. 도크 통합, 답변 시간 팝오버화, 도크 자동 숨김, 도크 버튼 공용 툴팁 적용은 모두 `DOCK` 전용임. 작전 시간 모달은 예외로 `CLASSIC` 일반 타이머에도 적용하며([SHARED-DEC-004](../decisions/shared.md#shared-dec-004--작전-시간-원형-타이머-모달과-팀별-사용-기록)), 그 밖의 `CLASSIC` UI와 동작은 변경하지 않음.
 
 ## 조건별 정책과 예외
 
@@ -37,13 +37,13 @@
 
 | 타이머 종류 | 본문 및 조작부 배치 | 비고 |
 | --- | --- | --- |
-| 일반 타이머 (`NORMAL`) | 좌측 발언 정보 아래에 보조 작전 시간 버튼(`작전 시간 사용`)을 두고, 활성화 시 같은 자리에 인라인 `CompactTimeoutTimer`를 표시함. 우측 원형 타이머 아래에 답변 시간 인라인 버튼·진행 바(`AnswerTimeTimer`)와 주 타이머 조작부(`TimerController`)를 세로 배치함. 화면 하단 중앙에 `RoundControlRow`(이전·다음/종료)를 배치함 | 보조 작전 시간은 0초 도달 시 자동 정지·닫힘. 답변 시간은 버튼·진행 바 클릭 또는 `Shift`로 3단계 토글함 |
+| 일반 타이머 (`NORMAL`) | 좌측 발언 정보 아래에 보조 작전 시간 버튼(`작전 시간 사용`)을 두고, 누르면 화면 중앙 [작전 시간 모달](#보조-타이머--작전-시간-모달)을 엶. 우측 원형 타이머 아래에 답변 시간 인라인 버튼·진행 바(`AnswerTimeTimer`)와 주 타이머 조작부(`TimerController`)를 세로 배치함. 화면 하단 중앙에 `RoundControlRow`(이전·다음/종료)를 배치함 | 작전 시간은 0초 도달 시 정지하고 모달을 유지함. 답변 시간은 버튼·진행 바 클릭 또는 `Shift`로 3단계 토글함 |
 | 자유토론 타이머 (`TIME_BASED`) | 찬성·반대 두 원형 타이머 각각의 하단에 개별 답변 시간 인라인 UI와 주 타이머 조작부(`TimerController`)를 배치함. 두 타이머 사이에 `ENTER` 진영 전환 버튼을 두고, 화면 하단 중앙에 `RoundControlRow`를 배치함 | 비선택 진영은 흐림·흑백과 `pointer-events-none`으로 클릭을 차단함. 상대 팀 완료 시(`!canSwitchCamp`) 진영 전환을 수행하지 않음 |
 | 피드백 타이머 (`FEEDBACK`) | 좌측 제목 아래에 시간 조절 버튼 4개(`-5분`, `-1분`, `+1분`, `+5분`)를, 우측 원형 타이머 아래에 브랜드 강조색 `TimerController`를, 화면 하단 고정 위치에 `종료 화면으로 돌아가기` 버튼(`GoToDebateEndButton`)을 배치함 | 시간 조절 버튼은 실행 중 비활성화함 |
 
 - `RoundControlRow`는 첫 차례에서 이전 버튼을 숨기고, 마지막 차례에서 다음 버튼 자리에 토론 종료 버튼을 표시하며 500ms 쿨다운을 공유함.
 - `timerControl.layout === 'CLASSIC'`이면 도크 자동 숨김을 적용하지 않으며 설정 모달에서도 자동 숨김 관련 항목을 숨김.
-- 구현 근거: [TimerPage](../../../src/page/TimerPage/TimerPage.tsx), [TimerView](../../../src/page/TimerPage/components/TimerView.tsx), [NormalTimer](../../../src/page/TimerPage/components/NormalTimer.tsx), [TimeBasedTimer](../../../src/page/TimerPage/components/TimeBasedTimer.tsx), [RoundControlRow](../../../src/page/TimerPage/components/RoundControlRow.tsx), [CompactTimeoutTimer](../../../src/page/TimerPage/components/CompactTimeoutTimer.tsx), [AnswerTimeTimer](../../../src/page/TimerPage/components/AnswerTimeTimer.tsx), [FeedbackTimerPage](../../../src/page/TimerPage/FeedbackTimerPage.tsx), [FeedbackTimer](../../../src/page/TimerPage/components/FeedbackTimer.tsx).
+- 구현 근거: [TimerPage](../../../src/page/TimerPage/TimerPage.tsx), [TimerView](../../../src/page/TimerPage/components/TimerView.tsx), [NormalTimer](../../../src/page/TimerPage/components/NormalTimer.tsx), [TimeBasedTimer](../../../src/page/TimerPage/components/TimeBasedTimer.tsx), [RoundControlRow](../../../src/page/TimerPage/components/RoundControlRow.tsx), [TimeoutTimerModal](../../../src/page/TimerPage/components/TimeoutTimerModal.tsx), [AnswerTimeTimer](../../../src/page/TimerPage/components/AnswerTimeTimer.tsx), [FeedbackTimerPage](../../../src/page/TimerPage/FeedbackTimerPage.tsx), [FeedbackTimer](../../../src/page/TimerPage/components/FeedbackTimer.tsx).
 
 ### `DOCK` 레이아웃 — 공통 규칙
 
@@ -84,16 +84,22 @@
 - 주 타이머 정지·차례 이동·진영 전환 시 초기화 조건과 `Shift` 단축키·토론 메뉴 제한 시간 설정은 [타이머 진행](timer.md#답변시간-타이머)과 [토론 메뉴](debate-controls.md#기능별-정책)를 따름.
 - 구현 근거: [AnswerTimePopover](../../../src/page/TimerPage/components/AnswerTimePopover.tsx).
 
-### `DOCK` 전용 보조 타이머 — 작전 시간 모달
+### 보조 타이머 — 작전 시간 모달
 
-**지식 상태:** 확정 정책 · 구현에서 확인한 사실(독립 모달 UI 컴포넌트·`useTimeoutTimer` 훅) · 목표(페이지 주·답변 타이머 정지 연동 및 단축키 차단은 미구현)임.
+**지식 상태:** 확정 정책 · 구현에서 확인한 사실(모달 UI·`useTimeoutTimer`·팀별 사용 기록, `CLASSIC` 일반 타이머 연결과 주 타이머 정지·단축키 차단) · 목표(`DOCK` 페이지 연결과 답변 시간 팝오버 정지 연동은 [#635](https://github.com/debate-timer/debate-timer-fe/issues/635))임. 2026-12-24 결정은 [SHARED-DEC-004](../decisions/shared.md#shared-dec-004--작전-시간-원형-타이머-모달과-팀별-사용-기록)에 기록함.
 
-- 도크의 작전 시간 버튼을 누르면 타이머 화면 중앙 모달을 열고, 열리는 즉시 **주 타이머와 답변 시간 타이머를 정지**함.
+- `CLASSIC` 일반 타이머의 `작전 시간 사용` 버튼(구현)과 `DOCK` 도크의 작전 시간 버튼(목표, [#635](https://github.com/debate-timer/debate-timer-fe/issues/635))은 같은 타이머 화면 중앙 모달을 열고, 열리는 즉시 **주 타이머와 답변 시간 타이머를 정지**함. 모달을 닫으면 연 버튼으로 포커스를 돌려줌.
 - 모달이 열린 동안 발생하는 조작과 단축키는 작전 시간 타이머로 전달하며, 주 타이머로의 조작 신호 전달은 차단함.
 - 배경 클릭·`Escape`·닫기 버튼으로 모달을 닫을 때는 현행 정책대로 작전 시간을 초기화함. 모달 종료 후 주 타이머와 답변 시간 타이머는 자동 재개하지 않고 정지 상태를 유지함.
-- **0초 도달 시 자동 닫힘 폐기**: `CLASSIC`과 달리 `DOCK` 작전 시간 모달은 0초에 도달해도 자동으로 닫지 않고 타이머만 정지한 채 열린 상태를 유지함.
-- **내부 UI**: 프로그레스 바나 원형 타이머 없이 **숫자 타이머만** 표시함. 현행 `CompactTimeoutTimer`의 조작 구조(`-1분`, `-30초`, 재생/일시정지, `+30초`, `+1분`, 닫기)를 계승하고 세부 디자인은 [공통 디자인](../../conventions/design.md)을 준용함.
-- 구현 근거: [TimeoutTimerModal](../../../src/page/TimerPage/components/TimeoutTimerModal.tsx), [useTimeoutTimer](../../../src/page/TimerPage/hooks/useTimeoutTimer.ts).
+- **0초 도달 시 자동 닫힘 폐기**: `CLASSIC`·`DOCK` 모두 작전 시간 모달은 0초에 도달해도 자동으로 닫지 않고 타이머만 정지한 채 열린 상태를 유지함. 기존 `CLASSIC` 인라인 작전 시간의 0초 자동 닫힘은 폐기했음.
+- **내부 UI**: 메인 타이머와 같은 원형 타이머로 남은 시간을 표시하고, 원 색은 선택한 팀의 진영색(미선택 시 중립색)을 따름. 조작 구조(`-1분`, `-30초`, 재생/일시정지, `+30초`, `+1분`, 닫기)는 기존 작전 시간을 계승하며 시간 조절 버튼은 각각 독립된 버튼으로 표시함. 세로 여유가 부족한 넓은 화면은 팀 기록을 오른쪽으로 보내는 2열로 배치함. 세부 디자인은 [공통 디자인](../../conventions/design.md)을 준용함.
+- **팀별 사용 기록**:
+  - 원형 타이머 아래 찬성·반대 팀 카드에서 작전 시간을 쓰는 팀을 고름. 카드 전체가 선택 영역이며 다시 누르면 해제함. 팀을 고르지 않아도 작전 시간을 사용할 수 있고 이때는 기록하지 않음.
+  - 팀을 고르고 재생하면 그 팀의 **사용 횟수**를 1 올림. 모달을 연 동안 정지 후 다시 재생해도 팀별로 한 번만 올림.
+  - 재생 중에는 실제로 흐른 시간을 선택한 팀의 **누적 사용 시간**에 더함. 정지·재개를 반복해도 1초 미만 사용분을 모아 정수 초로 기록함. 시간 가감은 누적하지 않으며, 재생 중에는 팀을 바꿀 수 없음.
+  - 사용 횟수와 누적 사용 시간은 연필 아이콘이 붙은 값을 눌러 직접 수정함. `Enter`·포커스 이동으로 저장하고 `Escape`는 모달을 닫지 않고 수정만 취소함.
+  - 기록은 시간표(라우트 ID: 회원 시간표 ID 또는 `guest`)별로 브라우저 `localStorage`에 저장해 새로고침·차례 이동 후에도 유지함. 시간표 개요에서 `토론하기`로 토론을 새로 시작하면 해당 시간표의 기록만 초기화함.
+- 구현 근거: [TimeoutTimerModal](../../../src/page/TimerPage/components/TimeoutTimerModal.tsx), [useTimeoutTimer](../../../src/page/TimerPage/hooks/useTimeoutTimer.ts), [useTimeoutUsage](../../../src/page/TimerPage/hooks/useTimeoutUsage.ts), [timeoutUsage](../../../src/util/timeoutUsage.ts), [TableOverviewPage](../../../src/page/TableOverviewPage/TableOverviewPage.tsx).
 
 ### 도크 자동 숨김
 
@@ -129,6 +135,7 @@
 | 공용 `Tooltip` | `src/components/Tooltip/`으로 공용 추출하고 `DebateFeatureIndicators`와 `DOCK` 공용·타이머별 도크·차례 이동·보조 타이머 버튼에 적용함(배치 보정·단축키 병기·마우스·터치 롱프레스·키보드 `Escape`·접근성 구현 완료) | 실제 타이머 페이지 내 도크 노출은 PR 3-B(`#635`) 페이지 통합 시 함께 연결함 |
 | 전역 설정 확장 | FE 전역 설정 데이터 계층(`timerControl`: `layout`·`autoHide`·`hideDelay`)을 확장 구현함 (`SettingsModal` UI는 미노출 상태) | `SettingsModal` UI 노출은 PR 3-B(`#635`)에서 연결하고, BE DTO 확장·실제 서버 연동은 별도임 |
 | `DOCK` 독립 UI·훅 (PR 3-A, `#634`) | 공용 도크 스타일 토큰([timerDockStyles.ts](../../../src/page/TimerPage/components/timerDockStyles.ts)), 공용 주·서브 도크([TimerPrimaryDock.tsx](../../../src/page/TimerPage/components/TimerPrimaryDock.tsx), [TimerSubDock.tsx](../../../src/page/TimerPage/components/TimerSubDock.tsx)), 타이머별 도크 3종([NormalTimerDock.tsx](../../../src/page/TimerPage/components/NormalTimerDock.tsx), [TimeBasedTimerDock.tsx](../../../src/page/TimerPage/components/TimeBasedTimerDock.tsx), [FeedbackTimerDock.tsx](../../../src/page/TimerPage/components/FeedbackTimerDock.tsx)), 본문 좌·우 중앙 차례 이동·종료([TimerTurnNavigateButtons.tsx](../../../src/page/TimerPage/components/TimerTurnNavigateButtons.tsx)), `DOCK` 전용 보조 타이머 UI·훅([AnswerTimePopover.tsx](../../../src/page/TimerPage/components/AnswerTimePopover.tsx), [TimeoutTimerModal.tsx](../../../src/page/TimerPage/components/TimeoutTimerModal.tsx), [useTimeoutTimer.ts](../../../src/page/TimerPage/hooks/useTimeoutTimer.ts))이 로컬 구현됨 | 페이지 연결 전 독립 컴포넌트·훅·단위 테스트·개별 Story 상태임 |
+| 작전 시간 모달·팀별 기록 (`#652`) | 원형 타이머 모달과 팀별 사용 횟수·누적 사용 시간 기록을 구현하고 `CLASSIC` 일반 타이머의 `작전 시간 사용` 버튼에 연결했음 | `DOCK` 도크 버튼 연결은 `#635`에서 함께 연결함 |
 | `DOCK` 페이지 통합·자동 숨김 (PR 3-B, `#635`) | 미구현 상태임 | `TimerPage`·`FeedbackTimerPage`의 `CLASSIC`/`DOCK` 레이아웃 스위칭 및 실행 중 즉시 전환, 도크 자동 숨김(`timerControl.autoHide`·`hideDelay`) 동작 연결이 필요함 |
 | 기존 화면 터치 대응·온보딩 | `Table` 카드 호버 액션, 헤더 `title` 버튼, 기존 회원 온보딩 미정비 상태임 | 도크 개편 Outrange로 별도 후속 PR·온보딩 작업에 분리함 |
 

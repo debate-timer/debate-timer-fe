@@ -5,7 +5,6 @@ import TimerController from './TimerController';
 import { Formatting } from '../../../util/formatting';
 import CircularTimer from './CircularTimer';
 import clsx from 'clsx';
-import CompactTimeoutTimer from './CompactTimeoutTimer';
 import useCircularTimerAnimation from '../hooks/useCircularTimerAnimation';
 import useBreakpoint from '../../../hooks/useBreakpoint';
 import { normalizeSpeechTypeKey } from '../../../util/speechType';
@@ -23,21 +22,22 @@ type NormalTimerInstance = {
 };
 
 interface NormalTimerProps {
-  pauseAdditionalRevision?: number;
   normalTimerInstance: NormalTimerInstance;
   isAdditionalTimerAvailable: boolean;
   item: TimeBoxInfo;
   teamName: string | null;
   answerTimer: ReactNode;
+  /** 작전 시간 사용 버튼으로 여는 작전 시간 모달 */
+  timeoutTimer: ReactNode;
 }
 
 export default function NormalTimer({
-  pauseAdditionalRevision,
   normalTimerInstance,
   isAdditionalTimerAvailable,
   item,
   teamName,
   answerTimer,
+  timeoutTimer,
 }: NormalTimerProps) {
   const { t } = useTranslation();
   const getSpeechTypeLabel = (value: string) => {
@@ -46,13 +46,11 @@ export default function NormalTimer({
   };
   const {
     timer,
-    isAdditionalTimerOn,
     isRunning,
     startTimer,
     pauseTimer,
     resetTimer,
     handleChangeAdditionalTimer,
-    handleCloseAdditionalTimer,
   } = normalTimerInstance;
   const totalTime = timer ?? 0;
   const minute = Formatting.formatTwoDigits(
@@ -103,8 +101,8 @@ export default function NormalTimer({
             </span>
           )}
 
-          {/* 작전 시간 타이머 버튼 */}
-          {isAdditionalTimerAvailable && !isAdditionalTimerOn && (
+          {/* 작전 시간 타이머 버튼: 모달이 열린 동안에도 유지해 모달을 닫으면 이 버튼으로 포커스가 돌아오게 함 */}
+          {isAdditionalTimerAvailable && (
             <button
               type="button"
               onClick={handleChangeAdditionalTimer}
@@ -135,13 +133,7 @@ export default function NormalTimer({
           )}
         </span>
 
-        {isAdditionalTimerAvailable && isAdditionalTimerOn && (
-          <CompactTimeoutTimer
-            pauseRevision={pauseAdditionalRevision}
-            onClose={handleCloseAdditionalTimer}
-            className="mt-[56px]"
-          />
-        )}
+        {isAdditionalTimerAvailable && timeoutTimer}
       </span>
 
       {/* 우측 영역 */}

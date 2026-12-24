@@ -20,6 +20,7 @@ import FeedbackTimerDock from '../components/FeedbackTimerDock';
 import NormalTimerDock from '../components/NormalTimerDock';
 import TimeBasedTimerDock from '../components/TimeBasedTimerDock';
 import TimeoutTimerModal from '../components/TimeoutTimerModal';
+import useTimeoutUsage from '../hooks/useTimeoutUsage';
 import TimerTurnNavigateButtons from '../components/TimerTurnNavigateButtons';
 import { TIME_BASED_DOCK_ROW_CLASS } from '../components/timerDockStyles';
 
@@ -300,6 +301,7 @@ function NormalTimerLayout(props: NormalTimerLayoutProps) {
     initialAnswerOpen ? 12.4 : 0,
   );
   const [isTimeoutOpen, setIsTimeoutOpen] = useState(false);
+  const timeoutUsage = useTimeoutUsage('storybook-dock-preview');
 
   const computedProgress =
     currentRound.duration > 0
@@ -503,6 +505,11 @@ function NormalTimerLayout(props: NormalTimerLayoutProps) {
           isOpen={isTimeoutOpen}
           onClose={() => setIsTimeoutOpen(false)}
           initialSeconds={90}
+          usage={timeoutUsage.usage}
+          teamNames={{ PROS: '찬성', CONS: '반대' }}
+          onUsageStart={timeoutUsage.incrementCount}
+          onUsageElapse={timeoutUsage.addSeconds}
+          onUsageEdit={timeoutUsage.updateTeamUsage}
         />
       }
     />

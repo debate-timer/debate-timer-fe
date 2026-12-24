@@ -48,6 +48,7 @@ function NormalTimerTestPage() {
             item={item}
             teamName="찬성"
             isAdditionalTimerAvailable={false}
+            timeoutTimer={null}
             answerTimer={null}
           />
 

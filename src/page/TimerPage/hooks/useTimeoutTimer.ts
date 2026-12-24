@@ -8,6 +8,8 @@ export interface UseTimeoutTimerOptions {
   initialSeconds?: number;
   /** 외부에서 일시정지를 요청할 때 증가시키는 리비전 번호 */
   pauseRevision?: number;
+  /** 실행 중 실제로 흐른 시간(초, 소수 포함)을 알리는 콜백. 표시용 정수 초와 별도로 실제 시각으로 계산하며 시간 가감·초기화는 포함하지 않음 */
+  onElapse?: (elapsedSeconds: number) => void;
 }
 
 export interface TimeoutTimerControls {
@@ -54,7 +56,7 @@ function getRemainingSeconds(targetTime: number): number {
 export default function useTimeoutTimer(
   options: UseTimeoutTimerOptions = {},
 ): TimeoutTimerControls {
-  const { initialSeconds, pauseRevision = 0 } = options;
+  const { initialSeconds, pauseRevision = 0, onElapse } = options;
   const normalizedInitialSeconds = normalizeSeconds(initialSeconds);
 
   const [timer, setTimer] = useState<number>(normalizedInitialSeconds);
@@ -65,10 +67,37 @@ export default function useTimeoutTimer(
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const targetTimeRef = useRef<number | null>(null);
   const prevRevisionRef = useRef<number>(pauseRevision);
+  // 인터벌 콜백이 재등록 없이 최신 onElapse를 호출하도록 ref로 보관
+  const onElapseRef = useRef(onElapse);
+  // 실행 중 마지막으로 경과 시간을 알린 시각 (정지 상태에서는 null)
+  const lastReportAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    onElapseRef.current = onElapse;
+  }, [onElapse]);
 
   const syncTimer = useCallback((nextSeconds: number) => {
     timerRef.current = nextSeconds;
     setTimer(nextSeconds);
+  }, []);
+
+  // 마지막 알림 이후 실제로 흐른 시간을 알림. 0초 도달이 늦게 감지돼도 목표 시각 이후는 세지 않음
+  // 표시용 남은 시간은 정수 초로 올림되므로, 정지·재개를 반복해도 소수 초가 빠지지 않도록 실제 시각으로 계산함
+  const reportElapsed = useCallback(() => {
+    if (lastReportAtRef.current === null) {
+      return;
+    }
+
+    const endTime =
+      targetTimeRef.current === null
+        ? Date.now()
+        : Math.min(Date.now(), targetTimeRef.current);
+    const elapsedMs = endTime - lastReportAtRef.current;
+    lastReportAtRef.current = endTime;
+
+    if (elapsedMs > 0) {
+      onElapseRef.current?.(elapsedMs / MS_PER_SECOND);
+    }
   }, []);
 
   const pauseTimer = useCallback(() => {
@@ -77,20 +106,25 @@ export default function useTimeoutTimer(
       intervalRef.current = null;
     }
 
+    reportElapsed();
+    lastReportAtRef.current = null;
+
     if (targetTimeRef.current !== null) {
       syncTimer(getRemainingSeconds(targetTimeRef.current));
       targetTimeRef.current = null;
     }
 
     setIsRunning(false);
-  }, [syncTimer]);
+  }, [reportElapsed, syncTimer]);
 
   const startTimer = useCallback(() => {
     if (intervalRef.current !== null || timerRef.current <= 0) {
       return;
     }
 
-    targetTimeRef.current = Date.now() + timerRef.current * MS_PER_SECOND;
+    const startTime = Date.now();
+    targetTimeRef.current = startTime + timerRef.current * MS_PER_SECOND;
+    lastReportAtRef.current = startTime;
     setIsRunning(true);
 
     intervalRef.current = setInterval(() => {
@@ -106,9 +140,10 @@ export default function useTimeoutTimer(
         return;
       }
 
+      reportElapsed();
       syncTimer(remainingSeconds);
     }, TICK_INTERVAL_MS);
-  }, [pauseTimer, syncTimer]);
+  }, [pauseTimer, reportElapsed, syncTimer]);
 
   const resetTimer = useCallback(
     (nextSeconds = 0) => {
@@ -125,10 +160,14 @@ export default function useTimeoutTimer(
       }
 
       if (intervalRef.current !== null && targetTimeRef.current !== null) {
+        // 가감 전 목표 시각 기준으로 흐른 시간을 먼저 알려 가감분이 경과 시간에 섞이지 않게 함
+        reportElapsed();
+
         const nextTargetTime =
           targetTimeRef.current + deltaSeconds * MS_PER_SECOND;
 
         if (nextTargetTime <= Date.now()) {
+          targetTimeRef.current = null;
           pauseTimer();
           syncTimer(0);
           return;
@@ -142,7 +181,7 @@ export default function useTimeoutTimer(
 
       syncTimer(Math.max(0, timerRef.current + deltaSeconds));
     },
-    [pauseTimer, syncTimer],
+    [pauseTimer, reportElapsed, syncTimer],
   );
 
   useEffect(() => {

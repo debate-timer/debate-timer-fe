@@ -12,6 +12,7 @@ import TimeBox from '../../components/TimeBox/TimeBox';
 import { useTableShare } from '../../hooks/useTableShare';
 import { CoinState, StanceToString } from '../../types/type';
 import { isGuestFlow } from '../../util/sessionStorage';
+import { clearTimeoutUsage } from '../../util/timeoutUsage';
 import DTShare from '../../components/icons/Share';
 import DTDebate from '../../components/icons/Debate';
 import DTEdit from '../../components/icons/Edit';
@@ -77,6 +78,8 @@ export default function TableOverviewPage() {
 
   // 토론 시작하기 핸들러
   const handleStartDebate = () => {
+    // 시간표에서 토론을 새로 시작하므로 이전 진행의 팀별 작전 시간 사용 기록을 비움
+    clearTimeoutUsage(id ?? '');
     if (isGuestFlow()) {
       navigate(buildLangPath('/table/customize/guest', lang));
     } else {

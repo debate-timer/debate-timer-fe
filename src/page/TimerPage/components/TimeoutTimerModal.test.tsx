@@ -12,12 +12,31 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetTooltipCoordinator } from '../../../components/Tooltip/tooltipCoordinator';
 import { GlobalPortal } from '../../../util/GlobalPortal';
 import shouldIgnoreTimerHotkey from '../hooks/shouldIgnoreTimerHotkey';
+import { createEmptyTimeoutUsage } from '../../../util/timeoutUsage';
 import TimeoutTimerModal, { TimeoutTimerModalProps } from './TimeoutTimerModal';
 
-function renderWithPortal(props: TimeoutTimerModalProps) {
+type UsageProps = Pick<
+  TimeoutTimerModalProps,
+  'usage' | 'teamNames' | 'onUsageStart' | 'onUsageElapse' | 'onUsageEdit'
+>;
+
+function createUsageProps(overrides: Partial<UsageProps> = {}): UsageProps {
+  return {
+    usage: createEmptyTimeoutUsage(),
+    teamNames: { PROS: '찬성', CONS: '반대' },
+    onUsageStart: vi.fn(),
+    onUsageElapse: vi.fn(),
+    onUsageEdit: vi.fn(),
+    ...overrides,
+  };
+}
+
+function renderWithPortal(
+  props: Omit<TimeoutTimerModalProps, keyof UsageProps> & Partial<UsageProps>,
+) {
   return render(
     <GlobalPortal.Provider>
-      <TimeoutTimerModal {...props} />
+      <TimeoutTimerModal {...createUsageProps()} {...props} />
     </GlobalPortal.Provider>,
   );
 }
@@ -29,7 +48,7 @@ describe('작전 시간 모달(TimeoutTimerModal)', () => {
     resetTooltipCoordinator();
   });
 
-  it('모달이 열리면 00:00 숫자 타이머와 제어 버튼을 렌더링하며 progressbar나 원형 타이머를 렌더링하지 않는다', () => {
+  it('모달이 열리면 00:00 원형 타이머와 제어 버튼을 렌더링한다', () => {
     renderWithPortal({
       isOpen: true,
       onClose: vi.fn(),
@@ -60,8 +79,9 @@ describe('작전 시간 모달(TimeoutTimerModal)', () => {
       within(dialog).getByRole('button', { name: '+1분' }),
     ).toBeInTheDocument();
 
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
-    expect(dialog.querySelector('circle')).toBeNull();
+    expect(
+      within(dialog).getByTestId('timeout-circular-timer'),
+    ).toContainElement(screen.getByTestId('timeout-digital-display'));
   });
 
   it('0초일 때는 재생 버튼과 차감 버튼이 비활성화되며 +30초·+1분으로 시간을 추가하면 재생할 수 있다', () => {
@@ -268,6 +288,7 @@ describe('작전 시간 모달(TimeoutTimerModal)', () => {
             작전 시간 다시 열기
           </button>
           <TimeoutTimerModal
+            {...createUsageProps()}
             isOpen={isOpen}
             onClose={() => {
               handleClose();
@@ -322,6 +343,7 @@ describe('작전 시간 모달(TimeoutTimerModal)', () => {
     const { rerender } = render(
       <GlobalPortal.Provider>
         <TimeoutTimerModal
+          {...createUsageProps()}
           isOpen
           onClose={vi.fn()}
           initialSeconds={20}
@@ -341,6 +363,7 @@ describe('작전 시간 모달(TimeoutTimerModal)', () => {
     rerender(
       <GlobalPortal.Provider>
         <TimeoutTimerModal
+          {...createUsageProps()}
           isOpen
           onClose={vi.fn()}
           initialSeconds={20}
@@ -359,5 +382,190 @@ describe('작전 시간 모달(TimeoutTimerModal)', () => {
     expect(screen.getByTestId('timeout-digital-display')).toHaveTextContent(
       '00:18',
     );
+  });
+
+  describe('팀별 작전 시간 기록', () => {
+    it('팀을 고르지 않고 재생하면 사용 기록을 남기지 않는다', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-03T12:00:00Z'));
+      const usageProps = createUsageProps();
+      renderWithPortal({ isOpen: true, onClose: vi.fn(), ...usageProps });
+
+      fireEvent.click(screen.getByRole('button', { name: '+30초' }));
+      fireEvent.click(screen.getByRole('button', { name: '작전 시간 재생' }));
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+
+      expect(usageProps.onUsageStart).not.toHaveBeenCalled();
+      expect(usageProps.onUsageElapse).not.toHaveBeenCalled();
+    });
+
+    it('팀을 고르고 재생하면 모달을 연 동안 팀별 한 번만 횟수를 올리고 흐른 시간을 그 팀에 누적한다', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-03T12:00:00Z'));
+      const usageProps = createUsageProps();
+      renderWithPortal({ isOpen: true, onClose: vi.fn(), ...usageProps });
+
+      const consSelect = screen.getByRole('button', {
+        name: '반대 팀 작전 시간 선택',
+      });
+      fireEvent.click(consSelect);
+      expect(consSelect).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.click(screen.getByRole('button', { name: '+1분' }));
+      fireEvent.click(screen.getByRole('button', { name: '작전 시간 재생' }));
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      fireEvent.click(
+        screen.getByRole('button', { name: '작전 시간 일시정지' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: '작전 시간 재생' }));
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+
+      expect(usageProps.onUsageStart).toHaveBeenCalledTimes(1);
+      expect(usageProps.onUsageStart).toHaveBeenCalledWith('CONS');
+      const elapsed = vi
+        .mocked(usageProps.onUsageElapse)
+        .mock.calls.reduce((sum, [team, seconds]) => {
+          expect(team).toBe('CONS');
+          return sum + seconds;
+        }, 0);
+      expect(elapsed).toBe(3);
+    });
+
+    it('정지·재개를 반복해도 1초 미만 사용분을 모아 정수 초로 누적한다', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-03T12:00:00Z'));
+      const usageProps = createUsageProps();
+      renderWithPortal({ isOpen: true, onClose: vi.fn(), ...usageProps });
+
+      fireEvent.click(
+        screen.getByRole('button', { name: '찬성 팀 작전 시간 선택' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: '+1분' }));
+      for (let i = 0; i < 2; i += 1) {
+        fireEvent.click(screen.getByRole('button', { name: '작전 시간 재생' }));
+        act(() => {
+          vi.advanceTimersByTime(1900);
+        });
+        fireEvent.click(
+          screen.getByRole('button', { name: '작전 시간 일시정지' }),
+        );
+      }
+
+      const calls = vi.mocked(usageProps.onUsageElapse).mock.calls;
+      expect(calls.every(([, seconds]) => Number.isInteger(seconds))).toBe(
+        true,
+      );
+      expect(calls.reduce((sum, [, seconds]) => sum + seconds, 0)).toBe(3);
+    });
+
+    it('작전 시간이 흐르는 동안에는 팀 선택을 바꿀 수 없다', () => {
+      vi.useFakeTimers();
+      renderWithPortal({ isOpen: true, onClose: vi.fn() });
+
+      fireEvent.click(
+        screen.getByRole('button', { name: '찬성 팀 작전 시간 선택' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: '+30초' }));
+      fireEvent.click(screen.getByRole('button', { name: '작전 시간 재생' }));
+
+      expect(
+        screen.getByRole('button', { name: '반대 팀 작전 시간 선택' }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole('button', { name: '찬성 팀 작전 시간 선택' }),
+      ).toBeDisabled();
+    });
+
+    it('기록된 사용 횟수와 누적 사용 시간을 팀별로 표시한다', () => {
+      renderWithPortal({
+        isOpen: true,
+        onClose: vi.fn(),
+        usage: {
+          PROS: { count: 2, seconds: 75 },
+          CONS: { count: 0, seconds: 0 },
+        },
+      });
+
+      expect(
+        screen.getByRole('button', { name: '찬성 팀 사용 횟수 2회 수정' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', {
+          name: '찬성 팀 누적 사용 시간 1분 15초 수정',
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it('사용 횟수를 눌러 수정하고 Enter로 저장하며 Escape는 모달을 닫지 않고 수정만 취소한다', async () => {
+      const user = userEvent.setup();
+      const handleClose = vi.fn();
+      const usageProps = createUsageProps();
+      renderWithPortal({ isOpen: true, onClose: handleClose, ...usageProps });
+
+      await user.click(
+        screen.getByRole('button', { name: '찬성 팀 사용 횟수 0회 수정' }),
+      );
+      const countInput = screen.getByRole('spinbutton', {
+        name: '찬성 팀 사용 횟수',
+      });
+      expect(countInput).toHaveFocus();
+      await user.clear(countInput);
+      await user.type(countInput, '5{Enter}');
+
+      expect(usageProps.onUsageEdit).toHaveBeenCalledWith('PROS', {
+        count: 5,
+      });
+
+      await user.click(
+        screen.getByRole('button', { name: '반대 팀 사용 횟수 0회 수정' }),
+      );
+      await user.type(
+        screen.getByRole('spinbutton', { name: '반대 팀 사용 횟수' }),
+        '9{Escape}',
+      );
+
+      expect(usageProps.onUsageEdit).toHaveBeenCalledTimes(1);
+      expect(handleClose).not.toHaveBeenCalled();
+      expect(
+        screen.queryByRole('spinbutton', { name: '반대 팀 사용 횟수' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('누적 사용 시간은 분·초로 수정하고 칸 밖으로 포커스가 나가면 초 단위로 저장한다', async () => {
+      const user = userEvent.setup();
+      const usageProps = createUsageProps();
+      renderWithPortal({ isOpen: true, onClose: vi.fn(), ...usageProps });
+
+      await user.click(
+        screen.getByRole('button', {
+          name: '반대 팀 누적 사용 시간 0분 0초 수정',
+        }),
+      );
+      const minutes = screen.getByRole('spinbutton', {
+        name: '반대 팀 누적 사용 시간 분',
+      });
+      const seconds = screen.getByRole('spinbutton', {
+        name: '반대 팀 누적 사용 시간 초',
+      });
+      await user.clear(minutes);
+      await user.type(minutes, '2');
+      await user.tab();
+      expect(seconds).toHaveFocus();
+      expect(usageProps.onUsageEdit).not.toHaveBeenCalled();
+
+      await user.clear(seconds);
+      await user.type(seconds, '75');
+      await user.click(screen.getByRole('heading', { name: '작전 시간' }));
+
+      expect(usageProps.onUsageEdit).toHaveBeenCalledWith('CONS', {
+        seconds: 179,
+      });
+    });
   });
 });

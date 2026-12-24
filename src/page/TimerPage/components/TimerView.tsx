@@ -1,10 +1,13 @@
+import { useTranslation } from 'react-i18next';
 import { SocketEventType } from '../../../apis/sockets/type';
 import DTExchange from '../../../components/icons/Exchange';
 import { useAnswerTimer } from '../hooks/useAnswerTimer';
 import { TimerPageLogics } from '../hooks/useTimerPageState';
+import { TimeoutUsageControls } from '../hooks/useTimeoutUsage';
 import AnswerTimeTimer from './AnswerTimeTimer';
 import NormalTimer from './NormalTimer';
 import TimeBasedTimer from './TimeBasedTimer';
+import TimeoutTimerModal from './TimeoutTimerModal';
 
 interface TimerViewProps {
   state: TimerPageLogics;
@@ -13,6 +16,8 @@ interface TimerViewProps {
   pauseAdditionalRevision?: number;
   isAnswerTimeEnabled?: boolean;
   isInputBlocked?: boolean;
+  /** 시간표별 팀 작전 시간 사용 기록 */
+  timeoutUsage: TimeoutUsageControls;
 }
 
 export default function TimerView(props: TimerViewProps) {
@@ -23,7 +28,9 @@ export default function TimerView(props: TimerViewProps) {
     pauseAdditionalRevision = 0,
     isAnswerTimeEnabled = true,
     isInputBlocked = false,
+    timeoutUsage,
   } = props;
+  const { t } = useTranslation();
   // 상태 풀기
   const {
     data,
@@ -54,7 +61,6 @@ export default function TimerView(props: TimerViewProps) {
   if (data && data.table[index].boxType === 'NORMAL') {
     return (
       <NormalTimer
-        pauseAdditionalRevision={pauseAdditionalRevision}
         normalTimerInstance={{
           timer: normalTimer.timer,
           isAdditionalTimerOn: normalTimer.isAdditionalTimerOn,
@@ -68,6 +74,21 @@ export default function TimerView(props: TimerViewProps) {
         }}
         isAdditionalTimerAvailable={isAdditionalTimerAvailable}
         item={data.table[index]}
+        timeoutTimer={
+          <TimeoutTimerModal
+            isOpen={normalTimer.isAdditionalTimerOn}
+            onClose={normalTimer.handleCloseAdditionalTimer}
+            pauseRevision={pauseAdditionalRevision}
+            usage={timeoutUsage.usage}
+            teamNames={{
+              PROS: t(data.info.prosTeamName),
+              CONS: t(data.info.consTeamName),
+            }}
+            onUsageStart={timeoutUsage.incrementCount}
+            onUsageElapse={timeoutUsage.addSeconds}
+            onUsageEdit={timeoutUsage.updateTeamUsage}
+          />
+        }
         answerTimer={
           <AnswerTimeTimer
             isEnabled={isAnswerTimeEnabled}
