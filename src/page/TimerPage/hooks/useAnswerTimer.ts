@@ -144,25 +144,32 @@ export function useAnswerTimer(params: UseAnswerTimerParams) {
     return () => window.clearTimeout(timeoutId);
   }, [answerTimerState?.status]);
 
-  // 주 타이머가 0초에 도달하는 순간(발언 종료) 답변 시간을 그 값에서 멈춤
+  // 주 타이머가 0초에 도달하는 순간(발언 종료) 답변 시간을 그 값에서 멈추고(이미 정지한 값도 보존),
+  // 종료 뒤 주 타이머를 초기화해 남은 시간이 다시 생기면 새 발언을 위해 답변 시간을 닫음
   useEffect(() => {
     const previousRemaining = previousOwnerRemainingRef.current;
     previousOwnerRemainingRef.current = ownerRemaining;
 
-    if (
-      ownerRemaining === null ||
-      ownerRemaining > 0 ||
-      previousRemaining === null ||
-      previousRemaining <= 0
-    ) {
+    if (ownerRemaining === null || previousRemaining === null) {
       return;
     }
 
-    setAnswerTimerState((currentState) =>
-      currentState?.status === 'running'
-        ? { ...currentState, status: 'stopped', isFinished: true }
-        : currentState,
-    );
+    if (previousRemaining > 0 && ownerRemaining <= 0) {
+      setAnswerTimerState((currentState) =>
+        currentState?.status === 'running' || currentState?.status === 'stopped'
+          ? { ...currentState, status: 'stopped', isFinished: true }
+          : currentState,
+      );
+      return;
+    }
+
+    if (previousRemaining <= 0 && ownerRemaining > 0) {
+      setAnswerTimerState((currentState) =>
+        currentState?.isFinished
+          ? { ...currentState, status: 'resetting' }
+          : currentState,
+      );
+    }
   }, [ownerRemaining]);
 
   // 사회자가 주 타이머를 멈추면 초기화함 (종료로 멈춘 값은 유지)

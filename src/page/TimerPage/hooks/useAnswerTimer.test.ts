@@ -174,4 +174,53 @@ describe('답변 타이머 제어', () => {
       isFinished: true,
     });
   });
+  it('답변 시간만 먼저 정지한 뒤 자유토론 진영 시간이 소진되어도 정지한 값을 그대로 둔다', () => {
+    vi.useFakeTimers();
+    const base = {
+      isEnabled: true,
+      answerTime: 30,
+      boxType: 'TIME_BASED',
+    } as const;
+    const { result, rerender } = renderHook(useSubject, {
+      initialProps: {
+        ...base,
+        prosRunning: true,
+        prosSpeaking: 5,
+        prosTotal: 60,
+      } as SubjectOptions,
+    });
+    act(() => result.current.handleClickAnswerTimer('PROS', true));
+    act(() => vi.advanceTimersByTime(2000));
+    act(() => result.current.handleClickAnswerTimer('PROS', true));
+    rerender({ ...base, prosRunning: false, prosSpeaking: 0, prosTotal: 55 });
+
+    expect(result.current.answerTimerState).toMatchObject({
+      owner: 'PROS',
+      status: 'stopped',
+      isFinished: true,
+      elapsedTime: 2,
+    });
+  });
+
+  it('종료로 멈춘 뒤 주 타이머를 초기화하면 답변 시간도 닫는다', () => {
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(useSubject, {
+      initialProps: {
+        isEnabled: true,
+        answerTime: 30,
+        normalTimerValue: 3,
+      } as SubjectOptions,
+    });
+    act(() => result.current.handleClickAnswerTimer('NORMAL', true));
+    rerender({ isEnabled: true, answerTime: 30, normalTimerValue: 0 });
+    expect(result.current.answerTimerState?.isFinished).toBe(true);
+
+    rerender({
+      isEnabled: true,
+      answerTime: 30,
+      normalTimerValue: 60,
+      isNormalRunning: false,
+    });
+    expect(result.current.answerTimerState?.status).toBe('resetting');
+  });
 });
