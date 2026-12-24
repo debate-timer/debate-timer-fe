@@ -519,8 +519,9 @@ function TimerPageSession() {
               inert={isInputBlocked}
               aria-disabled={isInputBlocked}
               className={clsx(
-                'relative flex min-h-full w-full flex-col items-center justify-center space-y-[32px] xl:space-y-[60px]',
-                !isDockLayout && 'pb-[66px]',
+                'relative flex min-h-full w-full flex-col items-center justify-center',
+                // DOCK은 본문을 남은 공간에 맞춰 채우므로 하단 조작부와의 간격(space-y)을 두지 않음
+                !isDockLayout && 'space-y-[32px] pb-[66px] xl:space-y-[60px]',
                 bgColorMap[bg],
               )}
               style={
