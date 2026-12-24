@@ -112,20 +112,20 @@ export default function useDockScale(
         fullWidth = neededWidth;
       }
 
-      setResult((current) => {
-        const next = computeDockScale({
-          width: window.innerWidth,
-          height: window.innerHeight,
-          neededWidth: fullWidth || neededWidth,
-          // 아이콘 전용 배치에서 잰 폭으로 배율을 다시 맞춤
-          compactWidth: isCompactRef.current ? neededWidth : 0,
-        });
-        isCompactRef.current = next.isCompact;
-        return current.scale === next.scale &&
-          current.isCompact === next.isCompact
-          ? current
-          : next;
+      const next = computeDockScale({
+        width: window.innerWidth,
+        height: window.innerHeight,
+        neededWidth: fullWidth || neededWidth,
+        // 아이콘 전용 배치에서 잰 폭으로 배율을 다시 맞춤
+        compactWidth: isCompactRef.current ? neededWidth : 0,
       });
+      // 렌더 전에 측정이 연달아 와도 다음 측정이 최신 판단을 쓰도록 즉시 갱신함
+      isCompactRef.current = next.isCompact;
+      setResult((current) =>
+        current.scale === next.scale && current.isCompact === next.isCompact
+          ? current
+          : next,
+      );
     };
 
     measure();
