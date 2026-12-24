@@ -46,7 +46,6 @@ export default function TimerView(props: TimerViewProps) {
   } = state;
 
   const { answerTimerState, handleClickAnswerTimer } = useAnswerTimer({
-    answerTime,
     isEnabled: isAnswerTimeEnabled,
     isInputBlocked,
     data,
