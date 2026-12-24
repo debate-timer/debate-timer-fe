@@ -338,4 +338,102 @@ describe('작전 시간 타이머 훅', () => {
     expect(vi.getTimerCount()).toBe(baselineTimers);
     clearIntervalSpy.mockRestore();
   });
+
+  describe('경과 시간 알림(onElapse)', () => {
+    const totalElapsed = (onElapse: ReturnType<typeof vi.fn>) =>
+      onElapse.mock.calls.reduce((sum, [seconds]) => sum + seconds, 0);
+
+    it('실행 중 실제로 흐른 초만 알리고 0초 도달까지 합이 시작 시간과 같다', () => {
+      const onElapse = vi.fn();
+      const { result } = renderHook(() =>
+        useTimeoutTimer({ initialSeconds: 3, onElapse }),
+      );
+
+      act(() => {
+        result.current.startTimer();
+      });
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(totalElapsed(onElapse)).toBe(1);
+
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(result.current.timer).toBe(0);
+      expect(totalElapsed(onElapse)).toBe(3);
+    });
+
+    it('시간 가감과 정지 상태의 조정은 경과 시간으로 알리지 않는다', () => {
+      const onElapse = vi.fn();
+      const { result } = renderHook(() =>
+        useTimeoutTimer({ initialSeconds: 60, onElapse }),
+      );
+
+      act(() => {
+        result.current.adjustTime(-30);
+        result.current.startTimer();
+      });
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      act(() => {
+        result.current.adjustTime(30);
+      });
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      act(() => {
+        result.current.pauseTimer();
+        result.current.adjustTime(-10);
+      });
+
+      expect(result.current.timer).toBe(47);
+      expect(totalElapsed(onElapse)).toBe(3);
+    });
+
+    it('틱 사이에 일시정지해도 그 사이 흐른 시간을 빠뜨리지 않는다', () => {
+      const onElapse = vi.fn();
+      const { result } = renderHook(() =>
+        useTimeoutTimer({ initialSeconds: 10, onElapse }),
+      );
+
+      act(() => {
+        result.current.startTimer();
+      });
+      act(() => {
+        vi.advanceTimersByTime(1100);
+      });
+      act(() => {
+        vi.setSystemTime(Date.now() + 1000);
+        result.current.pauseTimer();
+      });
+
+      expect(result.current.timer).toBe(8);
+      expect(totalElapsed(onElapse)).toBe(2);
+    });
+
+    it('콜백이 바뀌면 이후 경과 시간은 최신 콜백으로 알린다', () => {
+      const first = vi.fn();
+      const second = vi.fn();
+      const { result, rerender } = renderHook(
+        ({ onElapse }) => useTimeoutTimer({ initialSeconds: 10, onElapse }),
+        { initialProps: { onElapse: first } },
+      );
+
+      act(() => {
+        result.current.startTimer();
+      });
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      rerender({ onElapse: second });
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+
+      expect(totalElapsed(first)).toBe(1);
+      expect(totalElapsed(second)).toBe(1);
+    });
+  });
 });
