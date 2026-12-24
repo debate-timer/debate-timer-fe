@@ -116,6 +116,10 @@ const TEAM_CARD_BASE_CLASS =
 const TEAM_SELECT_BUTTON_CLASS =
   'absolute inset-0 rounded-[14px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 enabled:cursor-pointer disabled:cursor-not-allowed';
 
+// 카드에 호버·키보드 포커스가 있을 때만 보이는 선택/해제 안내
+const TEAM_SELECT_HINT_CLASS =
+  'ms-auto rounded-full px-2 py-0.5 text-xs font-bold opacity-0 transition-opacity group-has-[[data-team-select]:enabled:hover]:opacity-100 group-has-[[data-team-select]:focus-visible]:opacity-100 motion-reduce:transition-none';
+
 const USAGE_VALUE_BUTTON_CLASS =
   'relative -mr-1.5 inline-flex items-center gap-1.5 rounded-lg border border-transparent px-1.5 py-0.5 tabular-nums transition-colors hover:border-neutral-300 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-neutral-900 motion-reduce:transition-none';
 
@@ -553,10 +557,7 @@ function TimeoutTimerModalBody(props: TimeoutTimerModalBodyProps) {
             !isLocked && (
               <span
                 aria-hidden="true"
-                className={clsx(
-                  'ms-auto rounded-full px-2 py-0.5 text-xs font-bold opacity-0 transition-opacity group-has-[[data-team-select]:enabled:hover]:opacity-100 group-has-[[data-team-select]:focus-visible]:opacity-100 motion-reduce:transition-none',
-                  tone.badge,
-                )}
+                className={clsx(TEAM_SELECT_HINT_CLASS, tone.badge)}
               >
                 {isSelected ? t('선택 해제') : t('선택')}
               </span>
