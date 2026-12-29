@@ -3,6 +3,7 @@ import RoundControlButton from '../../../components/RoundControlButton/RoundCont
 import { TimeBoxInfo } from '../../../types/type';
 import { SocketEventType } from '../../../apis/sockets/type';
 import useThrottle from '../../../hooks/useThrottle';
+import releasePointerFocus from '../util/releasePointerFocus';
 
 /**
  * 차례 이동/종료 버튼을 한 번 누른 뒤 다시 누를 수 없는 시간 (ms)
@@ -38,9 +39,10 @@ export default function RoundControlRow(props: RoundControlRowProps) {
         {index !== 0 && (
           <RoundControlButton
             type="PREV"
-            onClick={() =>
-              handleRoundControl(() => goToOtherItem(true), 'BEFORE')
-            }
+            onClick={(event) => {
+              releasePointerFocus(event);
+              handleRoundControl(() => goToOtherItem(true), 'BEFORE');
+            }}
           />
         )}
       </div>
@@ -48,14 +50,18 @@ export default function RoundControlRow(props: RoundControlRowProps) {
         {index === table.length - 1 ? (
           <RoundControlButton
             type="DONE"
-            onClick={() => handleRoundControl(openDoneModal, 'FINISHED')}
+            onClick={(event) => {
+              releasePointerFocus(event);
+              handleRoundControl(openDoneModal, 'FINISHED');
+            }}
           />
         ) : (
           <RoundControlButton
             type="NEXT"
-            onClick={() =>
-              handleRoundControl(() => goToOtherItem(false), 'NEXT')
-            }
+            onClick={(event) => {
+              releasePointerFocus(event);
+              handleRoundControl(() => goToOtherItem(false), 'NEXT');
+            }}
           />
         )}
       </div>
