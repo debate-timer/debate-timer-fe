@@ -89,6 +89,7 @@ const NODE_TEST_FILES = [
   'src/page/LandingPage/constants/usingOrganizations.test.ts',
   'src/page/TimerPage/buildTimerPayloadForShare.test.ts',
   'src/page/TimerPage/getRemainingTimeForShare.test.ts',
+  'src/page/TimerPage/shouldReuseSpeakingTime.test.ts',
   'src/util/apiPreconnect.test.ts',
   'src/util/formatting.test.ts',
   'src/util/headerNavigation.test.ts',
