@@ -58,6 +58,10 @@ export function useTimeBasedTimer(): TimeBasedTimerLogics {
     speakingTimer: null,
   });
 
+  // 이 팀이 마지막으로 발언권을 넘긴 시각(ms)
+  // - 2초 이내에 되돌아왔는지 판단해 1회당 발언 시간 초기화 여부를 결정
+  const lastYieldedAtRef = useRef<number | null>(null);
+
   /**
    * 타이머 시작을 위해 사용하는 저수준 함수
    */
@@ -275,7 +279,21 @@ export function useTimeBasedTimer(): TimeBasedTimerLogics {
     targetTimeRef.current = null;
     speakingTargetTimeRef.current = null;
     intervalRef.current = null;
+    // 순서가 바뀌면 이전 순서의 전환 기록으로 발언 시간을 이어가지 않도록 지움
+    lastYieldedAtRef.current = null;
   }, [pauseTimer]);
+
+  /**
+   * 이 팀이 발언권을 넘긴(진영 전환으로 비활성화된) 시각을 기록
+   */
+  const markYielded = useCallback(() => {
+    lastYieldedAtRef.current = Date.now();
+  }, []);
+
+  /**
+   * 마지막으로 발언권을 넘긴 시각 (기록이 없으면 null)
+   */
+  const getLastYieldedAt = useCallback(() => lastYieldedAtRef.current, []);
 
   /**
    * 남은 시간을 실제 시각 기준으로 즉시 다시 계산합니다.
@@ -332,6 +350,8 @@ export function useTimeBasedTimer(): TimeBasedTimerLogics {
     setIsDone,
     clearTimer,
     catchUpToClock,
+    markYielded,
+    getLastYieldedAt,
   };
 }
 
@@ -366,4 +386,6 @@ export interface TimeBasedTimerLogics {
   setIsDone: Dispatch<SetStateAction<boolean>>;
   clearTimer: () => void;
   catchUpToClock: () => CaughtUpTimes;
+  markYielded: () => void;
+  getLastYieldedAt: () => number | null;
 }

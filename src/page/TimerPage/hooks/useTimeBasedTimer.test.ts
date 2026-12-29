@@ -255,4 +255,37 @@ describe('useTimeBasedTimer', () => {
       expect(result.current.speakingTimer).toBe(30);
     });
   });
+
+  describe('발언권을 넘긴 시각', () => {
+    it('기록하기 전에는 null을 반환한다', () => {
+      const { result } = renderHook(() => useTimeBasedTimer());
+
+      expect(result.current.getLastYieldedAt()).toBeNull();
+    });
+
+    it('발언권을 넘긴 현재 시각을 기록한다', () => {
+      const { result } = renderHook(() => useTimeBasedTimer());
+
+      act(() => {
+        result.current.markYielded();
+      });
+
+      expect(result.current.getLastYieldedAt()).toBe(
+        new Date('2026-09-25T10:00:00Z').getTime(),
+      );
+    });
+
+    it('타이머를 정리하면 기록을 지운다', () => {
+      const { result } = renderHook(() => useTimeBasedTimer());
+
+      act(() => {
+        result.current.markYielded();
+      });
+      act(() => {
+        result.current.clearTimer();
+      });
+
+      expect(result.current.getLastYieldedAt()).toBeNull();
+    });
+  });
 });
