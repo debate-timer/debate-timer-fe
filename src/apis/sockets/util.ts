@@ -120,7 +120,10 @@ export function isSocketMessage(value: unknown): value is SocketMessage {
     if (
       !isOptional(data.isRunning, isBoolean) ||
       !isOptional(data.prosRemainingTime, isFiniteNumber) ||
-      !isOptional(data.consRemainingTime, isFiniteNumber)
+      !isOptional(data.consRemainingTime, isFiniteNumber) ||
+      !isOptional(data.time, isFiniteNumber) ||
+      !isOptional(data.timePerTeam, isFiniteNumber) ||
+      !isOptional(data.timePerSpeaking, isFiniteNumber)
     ) {
       return false;
     }

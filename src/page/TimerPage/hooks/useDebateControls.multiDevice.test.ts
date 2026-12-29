@@ -25,10 +25,8 @@ const mockRecorder = (
   multiDeviceSession: { sessionKey: string; joinCode: string } | null,
 ) =>
   vi.mocked(useTranscriptRecorder).mockReturnValue({
-    sttMode: 'MULTI_DEVICE',
-    supportedModes: { RPC: true, SONIOX: true, MULTI_DEVICE: true },
+    isSupported: true,
     multiDeviceSession,
-    isModeLocked: false,
     isEnabled: false,
     isPending: false,
     failedCount: 0,
@@ -45,7 +43,6 @@ const options = {
   isRunning: false,
   canShare: true,
   canTranscribe: true,
-  canUseMultiDevice: true,
   stopTimers: () => {},
 };
 
@@ -55,13 +52,12 @@ describe('토론 제어의 다기기 녹음 연결', () => {
     mockShare(true);
   });
 
-  it('다기기 녹음 플래그와 공유 이벤트 version을 기록 훅에 넘긴다', () => {
+  it('공유 이벤트 version을 기록 훅에 넘긴다', () => {
     mockRecorder(null);
 
     renderHook(() => useDebateControls(options));
 
     const passed = vi.mocked(useTranscriptRecorder).mock.lastCall![0];
-    expect(passed.isMultiDeviceAllowed).toBe(true);
     expect(passed.getSegmentVersion?.()).toBe(42);
   });
 

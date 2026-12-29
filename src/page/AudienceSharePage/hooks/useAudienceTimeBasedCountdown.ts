@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TimeBasedStance } from '../../../types/type';
 import { useAudienceCountdown } from './useAudienceCountdown';
 import { AudienceTimeBasedDisplayData } from './EventInterpreter';
+import { shouldReuseSpeakingTime } from '../../../util/shouldReuseSpeakingTime';
 
 interface TeamCountdownInput {
   totalTime: number | null;
@@ -156,6 +157,11 @@ export function useAudienceTimeBasedCountdown({
   const [isProsLocallyStopped, setIsProsLocallyStopped] = useState(false);
   const [isConsLocallyStopped, setIsConsLocallyStopped] = useState(false);
   const configurationKeyRef = useRef('');
+  // 팀별로 TEAM_SWITCH를 받아 발언권을 넘긴 시각 (사회자의 2초 이내 재전환 판단을 따라가기 위함)
+  const lastYieldedAtRef = useRef<Record<TimeBasedStance, number | null>>({
+    PROS: null,
+    CONS: null,
+  });
   const latestValuesRef = useRef({
     prosTotal: null as number | null,
     prosSpeaking: null as number | null,
@@ -258,6 +264,7 @@ export function useAudienceTimeBasedCountdown({
       (timePerSpeaking !== null && timePerSpeaking <= 0)
     ) {
       configurationKeyRef.current = '';
+      lastYieldedAtRef.current = { PROS: null, CONS: null };
       setInputs(createInitialInputs());
       setIsProsLocallyStopped(false);
       setIsConsLocallyStopped(false);
@@ -268,6 +275,9 @@ export function useAudienceTimeBasedCountdown({
     const hasConfigurationChanged =
       configurationKeyRef.current !== configurationKey;
     configurationKeyRef.current = configurationKey;
+    if (hasConfigurationChanged) {
+      lastYieldedAtRef.current = { PROS: null, CONS: null };
+    }
 
     if (hasConfigurationChanged || displayEventType === 'SYNC') {
       setIsProsLocallyStopped(false);
@@ -282,6 +292,14 @@ export function useAudienceTimeBasedCountdown({
       } else {
         setIsConsLocallyStopped(false);
       }
+    }
+
+    // 발언권을 넘긴 시각은 상태 갱신 함수 밖에서 기록 (갱신 함수는 여러 번 실행될 수 있음)
+    const switchedAt = Date.now();
+    const currentTeamYieldedAt = lastYieldedAtRef.current[displayCurrentTeam];
+    if (displayEventType === 'TEAM_SWITCH') {
+      const previousTeam = displayCurrentTeam === 'PROS' ? 'CONS' : 'PROS';
+      lastYieldedAtRef.current[previousTeam] = switchedAt;
     }
 
     setInputs((previousInputs) => {
@@ -408,14 +426,25 @@ export function useAudienceTimeBasedCountdown({
           displayConsTime,
         );
         const previousTeamTotal = getLatestTotal(previousTeam);
-        const newSpeakingTime = getNextSpeakingTime({
-          totalRemainingTime: currentTotal,
-          timePerSpeaking,
-          isOpponentTotalDone:
-            (timePerSpeaking === null
-              ? receivedPreviousTime
-              : previousTeamTotal) === 0,
+        const isPreviousTeamTotalDone =
+          (timePerSpeaking === null
+            ? receivedPreviousTime
+            : previousTeamTotal) === 0;
+        // 사회자와 같이 2초 이내에 되돌아왔다면 남긴 발언 시간을 이어서 사용
+        const isQuickReturn = shouldReuseSpeakingTime({
+          isSpeakingTimerAvailable: timePerSpeaking !== null,
+          speakingTimer: currentInput.speakingTime,
+          isOpponentDone: isPreviousTeamTotalDone,
+          lastYieldedAt: currentTeamYieldedAt,
+          now: switchedAt,
         });
+        const newSpeakingTime = isQuickReturn
+          ? currentInput.speakingTime
+          : getNextSpeakingTime({
+              totalRemainingTime: currentTotal,
+              timePerSpeaking,
+              isOpponentTotalDone: isPreviousTeamTotalDone,
+            });
 
         nextInputs = updateTeamInput(nextInputs, previousTeam, (input) => ({
           ...input,

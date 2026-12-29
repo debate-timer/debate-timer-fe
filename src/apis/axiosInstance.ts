@@ -237,6 +237,10 @@ function requestTokenReissue(): Promise<string> {
       return newAccessToken;
     } catch (refreshError) {
       if (getAuthRevision() === startedRevision) {
+        const isNoResponseFailure =
+          axios.isAxiosError(refreshError) &&
+          refreshError.response === undefined;
+
         if (
           axios.isAxiosError(refreshError) &&
           refreshError.response?.status !== 401 &&
@@ -245,8 +249,11 @@ function requestTokenReissue(): Promise<string> {
           captureClientApiError(refreshError);
         }
 
-        console.error('Refresh Token is invalid or expired', refreshError);
-        clearAuthSessionAndRedirect();
+        // 서버 응답이 없는 일시 단절은 로그인 상태를 유지하고 다음 요청에서 다시 재발급함
+        if (!isNoResponseFailure) {
+          console.error('Refresh Token is invalid or expired', refreshError);
+          clearAuthSessionAndRedirect();
+        }
       }
       throw refreshError;
     } finally {

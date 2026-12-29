@@ -4,7 +4,10 @@ import PropsAndConsTitle from '../../components/ProsAndConsTitle/PropsAndConsTit
 import { useNavigate, useParams } from 'react-router-dom';
 import HeaderDebateInfo from '../../layout/components/header/HeaderDebateInfo';
 import usePatchDebateTable from '../../hooks/mutations/usePatchDebateTable';
-import { useGetDebateTableData } from '../../hooks/query/useGetDebateTableData';
+import {
+  canFetchDebateTable,
+  useGetDebateTableData,
+} from '../../hooks/query/useGetDebateTableData';
 import TimeBox from '../../components/TimeBox/TimeBox';
 import { useTableShare } from '../../hooks/useTableShare';
 import { CoinState, StanceToString } from '../../types/type';
@@ -68,7 +71,9 @@ export default function TableOverviewPage() {
   // 공유 모달 열기와 링크 생성 로직을 함께 제공한다.
   const { openShareModal, TableShareModal } = useTableShare(tableId);
   const isLoading = isFetching || isRefetching;
-  const isError = isFetchError || isRefetchError;
+  // 잘못된 ID는 조회 자체를 하지 않으므로 오류 화면으로 안내함
+  const isError =
+    isFetchError || isRefetchError || !canFetchDebateTable(tableId);
 
   // 토론 시작하기 핸들러
   const handleStartDebate = () => {

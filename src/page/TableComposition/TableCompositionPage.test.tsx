@@ -152,4 +152,18 @@ describe('TableComposition', () => {
       }),
     ).toBeInTheDocument();
   });
+
+  it('게스트 세션 없이 조회할 수 없는 ID로 수정 화면에 들어오면 오류 화면을 보여준다', async () => {
+    render(
+      <TestWrapper
+        initialEntries={['/composition?mode=edit&tableId=0&type=CUSTOMIZE']}
+      >
+        <TableCompositionPage />
+      </TestWrapper>,
+    );
+
+    expect(
+      await screen.findByRole('button', { name: '다시 시도하기' }),
+    ).toBeInTheDocument();
+  });
 });

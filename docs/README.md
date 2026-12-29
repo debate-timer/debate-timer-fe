@@ -84,8 +84,8 @@ CI·개발·미리보기·생산·Storybook의 Node 설정은 [workflow](../.git
 
 | 문서                                            | 읽을 때                                           |
 | ----------------------------------------------- | ------------------------------------------------- |
-| [코드 리뷰](workflows/dt-fe-code-review.md)     | PR·브랜치·diff를 검토하고 보고서를 작성할 때      |
-| [일반 PR 생성](workflows/dt-fe-pull-request.md) | 작업 브랜치에서 `develop`으로 PR을 준비·생성할 때 |
+| [코드 리뷰](workflows/dt-fe-code-review.md)     | 독립 리뷰를 수행하고 커밋별 파일 수와 최종 diff를 확인할 때 |
+| [일반 PR 생성](workflows/dt-fe-pull-request.md) | `develop` 대상 PR을 준비하고 `npm run pr:capture`로 촬영·첨부할 때 |
 
 ## 6. 작업별 필수 읽기와 갱신
 

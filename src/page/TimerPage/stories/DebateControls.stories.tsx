@@ -132,19 +132,13 @@ function Controls(props: {
   const transcript = previewRecording
     ? {
         ...controls.transcript,
-        sttMode: 'MULTI_DEVICE' as const,
         isEnabled: true,
         multiDeviceSession: recording,
         pendingCount: 2,
-        supportedModes: {
-          ...controls.transcript.supportedModes,
-          MULTI_DEVICE: true,
-        },
       }
     : {
         ...controls.transcript,
         ...(props.previewIssue === 'segment' && {
-          sttMode: 'SONIOX' as const,
           isEnabled: true,
           failedCount: 2,
         }),

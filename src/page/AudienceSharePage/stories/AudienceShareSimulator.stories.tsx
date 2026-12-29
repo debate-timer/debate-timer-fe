@@ -2,8 +2,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { IMessage, StompSubscription } from '@stomp/stompjs';
 import { Route, Routes, useNavigate } from 'react-router-dom';
+import i18n from '../../../i18n';
 import { socketManager } from '../../../apis/sockets/SocketManager';
 import {
   SocketMessage,
@@ -237,6 +239,26 @@ function AudienceShareSimulator() {
             }
           />
           <ControlButton
+            label={t('일반 · 위험 (8초)')}
+            onClick={() =>
+              sendTimerEvent('SYNC', {
+                ...NORMAL_BASE,
+                remainingTime: 8,
+                isRunning: true,
+              })
+            }
+          />
+          <ControlButton
+            label={t('일반 · 초과 (-5초)')}
+            onClick={() =>
+              sendTimerEvent('SYNC', {
+                ...NORMAL_BASE,
+                remainingTime: -5,
+                isRunning: true,
+              })
+            }
+          />
+          <ControlButton
             label={t('일반 · 정지')}
             onClick={() =>
               sendTimerEvent('SYNC', { ...NORMAL_BASE, isRunning: false })
@@ -246,6 +268,16 @@ function AudienceShareSimulator() {
             label={t('자유토론 · 재생 중')}
             onClick={() =>
               sendTimerEvent('SYNC', { ...TIME_BASED_BASE, isRunning: true })
+            }
+          />
+          <ControlButton
+            label={t('자유토론 · 위험 (8초)')}
+            onClick={() =>
+              sendTimerEvent('SYNC', {
+                ...TIME_BASED_BASE,
+                remainingTime: 8,
+                isRunning: true,
+              })
             }
           />
         </section>
@@ -340,4 +372,62 @@ export const Mobile: Story = {
     },
   },
   globals: { viewport: { value: 'mobile375', isRotated: false } },
+};
+
+async function triggerSimulatorSync(
+  canvasElement: HTMLElement,
+  buttonLabelKey: string,
+  expectedClass: string,
+) {
+  const canvas = within(canvasElement);
+  const button = await waitFor(() => {
+    expect(i18n.isInitialized).toBe(true);
+    canvas.getByRole('heading', {
+      name: i18n.t('토론 시작을 대기 중입니다.'),
+    });
+    return canvas.getByRole('button', { name: i18n.t(buttonLabelKey) });
+  });
+  await userEvent.click(button);
+  await waitFor(() => {
+    expect(canvas.getByTestId('audience-timer-background')).toHaveClass(
+      expectedClass,
+    );
+  });
+  window.scrollTo(0, 0);
+}
+
+export const TimeBasedWarning: Story = {
+  ...Default,
+  play: async ({ canvasElement }) => {
+    await triggerSimulatorSync(canvasElement, '자유토론 · 재생 중', 'bg-brand');
+  },
+};
+
+export const NormalDanger: Story = {
+  ...Default,
+  play: async ({ canvasElement }) => {
+    await triggerSimulatorSync(
+      canvasElement,
+      '일반 · 위험 (8초)',
+      'bg-semantic-warning',
+    );
+  },
+};
+
+export const NormalExpired: Story = {
+  ...Default,
+  play: async ({ canvasElement }) => {
+    await triggerSimulatorSync(
+      canvasElement,
+      '일반 · 초과 (-5초)',
+      'bg-default-timeout',
+    );
+  },
+};
+
+export const MobileTimeBasedWarning: Story = {
+  ...Mobile,
+  play: async ({ canvasElement }) => {
+    await triggerSimulatorSync(canvasElement, '자유토론 · 재생 중', 'bg-brand');
+  },
 };
