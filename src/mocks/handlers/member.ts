@@ -6,10 +6,7 @@ import {
   NullableTimerControlSettingsPatch,
 } from '../../types/timerControl';
 import { isSupportedLang, SupportedLang } from '../../util/languageRouting';
-import {
-  isTimerControlHideDelay,
-  isTimerControlLayout,
-} from '../../util/timerControlSettings';
+import { isTimerControlLayout } from '../../util/timerControlSettings';
 
 const MEMBER_SETTINGS = new Map<string, GetMemberSettingsResponseType>();
 
@@ -60,14 +57,6 @@ function isValidTimerControlPatch(
   ) {
     return false;
   }
-  if (
-    'hideDelay' in value &&
-    value.hideDelay !== null &&
-    value.hideDelay !== undefined &&
-    !isTimerControlHideDelay(value.hideDelay)
-  ) {
-    return false;
-  }
   return true;
 }
 
@@ -113,9 +102,7 @@ function isSettingsPatch(value: unknown): value is {
   const hasVolumeChange = value.volume != null;
   const hasTimerControlChange =
     timerControl != null &&
-    (timerControl.layout != null ||
-      timerControl.autoHide != null ||
-      timerControl.hideDelay != null);
+    (timerControl.layout != null || timerControl.autoHide != null);
   return hasLanguageChange || hasVolumeChange || hasTimerControlChange;
 }
 
@@ -150,8 +137,6 @@ export const memberHandlers = [
       timerControl: {
         layout: patchTimerControl?.layout ?? previous.timerControl.layout,
         autoHide: patchTimerControl?.autoHide ?? previous.timerControl.autoHide,
-        hideDelay:
-          patchTimerControl?.hideDelay ?? previous.timerControl.hideDelay,
       },
     };
     MEMBER_SETTINGS.set(token, settings);

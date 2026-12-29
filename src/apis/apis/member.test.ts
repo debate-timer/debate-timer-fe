@@ -18,7 +18,6 @@ import {
 const DEFAULT_TIMER_CONTROL: TimerControlSettings = {
   layout: 'DOCK',
   autoHide: false,
-  hideDelay: 3,
 };
 
 describe('회원 API', () => {
@@ -129,7 +128,6 @@ describe('회원 설정 API', () => {
       timerControl: {
         layout: 'CLASSIC',
         autoHide: true,
-        hideDelay: 4,
       },
     };
     server.use(
@@ -186,7 +184,7 @@ describe('회원 설정 API', () => {
 
   it('계정별로 timerControl 모의 설정을 분리해 유지한다', async () => {
     await patchMemberSettings({
-      timerControl: { layout: 'CLASSIC', autoHide: true, hideDelay: 5 },
+      timerControl: { layout: 'CLASSIC', autoHide: true },
     });
 
     localStorage.setItem('accessToken', 'settings-account-b');
@@ -196,14 +194,14 @@ describe('회원 설정 API', () => {
       timerControl: DEFAULT_TIMER_CONTROL,
     });
     await patchMemberSettings({
-      timerControl: { layout: 'DOCK', autoHide: true, hideDelay: 1 },
+      timerControl: { layout: 'DOCK', autoHide: true },
     });
 
     localStorage.setItem('accessToken', 'settings-account-a');
     expect(await getMemberSettings()).toEqual({
       language: null,
       volume: 0.5,
-      timerControl: { layout: 'CLASSIC', autoHide: true, hideDelay: 5 },
+      timerControl: { layout: 'CLASSIC', autoHide: true },
     });
   });
 
@@ -211,7 +209,7 @@ describe('회원 설정 API', () => {
     await patchMemberSettings({
       language: 'en',
       volume: 0.8,
-      timerControl: { layout: 'DOCK', autoHide: true, hideDelay: 4 },
+      timerControl: { layout: 'DOCK', autoHide: true },
     });
 
     expect(
@@ -219,7 +217,7 @@ describe('회원 설정 API', () => {
     ).toEqual({
       language: 'en',
       volume: 0.8,
-      timerControl: { layout: 'CLASSIC', autoHide: true, hideDelay: 4 },
+      timerControl: { layout: 'CLASSIC', autoHide: true },
     });
 
     expect(
@@ -227,15 +225,7 @@ describe('회원 설정 API', () => {
     ).toEqual({
       language: 'en',
       volume: 0.8,
-      timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 4 },
-    });
-
-    expect(
-      await patchMemberSettings({ timerControl: { hideDelay: 2 } }),
-    ).toEqual({
-      language: 'en',
-      volume: 0.8,
-      timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 2 },
+      timerControl: { layout: 'CLASSIC', autoHide: false },
     });
   });
 
@@ -246,22 +236,6 @@ describe('회원 설정 API', () => {
       timerControl: DEFAULT_TIMER_CONTROL,
     });
   });
-
-  it.each([1, 5] as const)(
-    '숨김 지연 시간 경계값 %s초를 저장한다',
-    async (hideDelay) => {
-      expect(
-        await patchMemberSettings({ timerControl: { hideDelay } }),
-      ).toEqual({
-        language: null,
-        volume: 0.5,
-        timerControl: {
-          ...DEFAULT_TIMER_CONTROL,
-          hideDelay,
-        },
-      });
-    },
-  );
 
   it.each([
     {
@@ -297,12 +271,12 @@ describe('회원 설정 API', () => {
       body: {
         language: null,
         volume: null,
-        timerControl: { layout: null, autoHide: true, hideDelay: null },
+        timerControl: { layout: null, autoHide: true },
       },
       expected: {
         language: 'en',
         volume: 0.8,
-        timerControl: { layout: 'CLASSIC', autoHide: true, hideDelay: 4 },
+        timerControl: { layout: 'CLASSIC', autoHide: true },
       },
     },
     {
@@ -310,7 +284,7 @@ describe('회원 설정 API', () => {
       expected: {
         language: 'ko',
         volume: 0.8,
-        timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 4 },
+        timerControl: { layout: 'CLASSIC', autoHide: false },
       },
     },
     {
@@ -318,18 +292,18 @@ describe('회원 설정 API', () => {
       expected: {
         language: 'ko',
         volume: 0.8,
-        timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 4 },
+        timerControl: { layout: 'CLASSIC', autoHide: false },
       },
     },
     {
       body: {
         language: 'ko',
-        timerControl: { layout: null, autoHide: null, hideDelay: null },
+        timerControl: { layout: null, autoHide: null },
       },
       expected: {
         language: 'ko',
         volume: 0.8,
-        timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 4 },
+        timerControl: { layout: 'CLASSIC', autoHide: false },
       },
     },
   ])(
@@ -338,7 +312,7 @@ describe('회원 설정 API', () => {
       await patchMemberSettings({
         language: 'en',
         volume: 0.8,
-        timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 4 },
+        timerControl: { layout: 'CLASSIC', autoHide: false },
       });
       expect(await patchMemberSettings(body)).toEqual(expected);
       expect(await getMemberSettings()).toEqual(expected);
@@ -357,18 +331,13 @@ describe('회원 설정 API', () => {
     { volume: -0.1 },
     { volume: 1.04 },
     { timerControl: {} },
-    { timerControl: { layout: null, autoHide: null, hideDelay: null } },
+    { timerControl: { layout: null, autoHide: null } },
     { language: null, volume: null, timerControl: null },
     { language: null, timerControl: { layout: null } },
     { timerControl: 'DOCK' },
     { timerControl: [] },
     { timerControl: { layout: 'INVALID' } },
     { timerControl: { autoHide: 'true' } },
-    { timerControl: { hideDelay: 0 } },
-    { timerControl: { hideDelay: 6 } },
-    { timerControl: { hideDelay: 2.5 } },
-    { timerControl: { hideDelay: '3' } },
-    { language: 'ko', timerControl: { hideDelay: 6 } },
     null,
   ])('잘못된 수정 요청 %j의 오류를 전달한다', async (body) => {
     // 외부 입력에 대한 모의 서버의 거절 응답도 HTTP 경계를 통해 검증함.

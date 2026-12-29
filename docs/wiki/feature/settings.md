@@ -12,7 +12,7 @@ MP-02 구현·테스트·리뷰와 도크 개편 선행 설정 확장의 제품 
 
 | 개념 | 의미 |
 | --- | --- |
-| 전역 설정 | 화면 간에 공유하는 표시 언어·음량과 타이머 조작부 레이아웃·도크 자동 숨김(현행)임. 숨김 지연 시간 필드는 데이터 계층에만 남아 있음. 개별 토론의 실행 상태와 구분함 |
+| 전역 설정 | 화면 간에 공유하는 표시 언어·음량과 타이머 조작부 레이아웃·도크 자동 숨김(현행)임. 개별 토론의 실행 상태와 구분함 |
 | 적용값 | 현재 화면·종소리·타이머 조작부에 실제 사용하는 값임 |
 | 저장값 | 회원 서버 또는 비회원 브라우저 저장소에 보존한 직접 선택값임 |
 | 명시한 링크 언어 | 방문한 링크가 지정한 언어임. 앱이 자동으로 붙인 접두어와 구분함 |
@@ -46,14 +46,15 @@ MP-02 구현·테스트·리뷰와 도크 개편 선행 설정 확장의 제품 
 
 ### 타이머 조작부 레이아웃과 도크 자동 숨김 (목표)
 
-**확정 정책·목표:** 타이머 조작부 개편에 따라 FE·BE 공통 설정 DTO에 중첩 객체 `timerControl`과 하위 세 필드를 추가함. 근거는 [SHARED-DEC-002](../decisions/shared.md#shared-dec-002--타이머-조작부-도크-개편과-전역-설정-확장)임.
+**확정 정책·목표:** 타이머 조작부 개편에 따라 FE·BE 공통 설정 DTO에 중첩 객체 `timerControl`을 추가함. 근거는 [SHARED-DEC-002](../decisions/shared.md#shared-dec-002--타이머-조작부-도크-개편과-전역-설정-확장)임. 처음 정한 세 필드 중 `hideDelay`는 [SHARED-DEC-005](../decisions/shared.md#shared-dec-005--타이머-화면-도크-연결과-답변-시간-원형-게이지)의 5초 고정에 따라 BE PR #366과 함께 제거해, 현재 하위 필드는 `layout`·`autoHide` 두 개임.
 
 | 필드 | 타입·허용값 | 기존 회원 마이그레이션 | 신규 회원 기본값 | 비회원 기본값 | 설정 모달 UI |
 | --- | --- | --- | --- | --- | --- |
-| `timerControl` | `{ layout, autoHide, hideDelay }` (중첩 객체) | 하위 필드 기준 적용 | 하위 필드 기준 적용 | 하위 필드 기준 적용 | 도크 조작부 설정 묶음 |
+| `timerControl` | `{ layout, autoHide }` (중첩 객체) | 하위 필드 기준 적용 | 하위 필드 기준 적용 | 하위 필드 기준 적용 | 도크 조작부 설정 묶음 |
 | `timerControl.layout` | `'CLASSIC' \| 'DOCK'` | `'CLASSIC'` | `'DOCK'` | `'DOCK'` | 레이아웃 선택 |
 | `timerControl.autoHide` | `boolean` | `false` (고정) | `false` (고정) | `false` (고정) | `ToggleButton` |
-| `timerControl.hideDelay` | `1 \| 2 \| 3 \| 4 \| 5` (정수, 1초 단위) | `3` | `3` | `3` | 노출하지 않음. 도크는 5초 고정으로 숨기고 이 값을 읽지 않음([SHARED-DEC-005](../decisions/shared.md#shared-dec-005--타이머-화면-도크-연결과-답변-시간-원형-게이지)) |
+
+도크 자동 숨김 지연은 5초로 고정하므로 `timerControl`에 지연 시간 필드를 두지 않음([SHARED-DEC-005](../decisions/shared.md#shared-dec-005--타이머-화면-도크-연결과-답변-시간-원형-게이지)). BE가 [BE PR #366](https://github.com/debate-timer/debate-timer-be/pull/366)에서 `hideDelay`를 DTO에서 제거해 FE도 타입·검증·비회원 저장소에서 제거했음.
 
 - **설정 모달 UI (구현):** `타이머 화면` 영역에 `타이머 조작부` 선택(`하단 도크`=`DOCK`, `기존 배치`=`CLASSIC`)을 두고, `DOCK`일 때만 `도크 자동 숨기기` 토글을 노출함. `CLASSIC`이면 자동 숨김 항목을 숨김.
 - **실행 중 즉시 전환:** 타이머 실행 중에 `timerControl.layout`을 변경하면 실행 상태를 유지한 채 즉시 조작부 UI를 전환함. 조작부 상세 동작은 [타이머 조작부 레이아웃](timer-control-layout.md)이 소유함.
@@ -138,7 +139,7 @@ URL·언어 감지와 동기화의 구현 계약은 [앱·라우팅·국제화](
 | 음량      | 빠른 조절·종소리·모달이 공용 값을 사용함               | MP-04에서 기본·피드백·사회자 투표의 설정 진입점을 연결했음    |
 | 언어 | 자동 캐시를 끄고 링크·저장 언어·직접 선택을 구분함 | 실제 브라우저 이력·인증 복귀 검증을 별도로 수행함 |
 | 설정 모달 | 일반 화면의 일반·문의·계정 영역을 구현함 | MP-04에서 타이머 설정을 연결했음. 청중은 언어·로그인만 제공함 |
-| 타이머 조작부 설정 | FE 전역 설정 데이터 계층에 `timerControl` (`layout`, `autoHide`, `hideDelay`)을 구현하고, `SettingsModal`에 레이아웃 선택과 도크 자동 숨기기를 노출했음(`#654`) | BE DTO 연동 및 실제 서버·재로그인 검증이 필요함. `hideDelay`는 노출하지 않으며 정리 여부는 BE 연동 때 정함 |
+| 타이머 조작부 설정 | FE 전역 설정 데이터 계층에 `timerControl` (`layout`, `autoHide`)을 구현하고, `SettingsModal`에 레이아웃 선택과 도크 자동 숨기기를 노출했음(`#654`) | BE DTO 연동 및 실제 서버·재로그인 검증이 필요함. `hideDelay`는 BE PR #366에 맞춰 제거했음 |
 
 근거는 [회원 API](../../../src/apis/apis/member.ts), [설정 조회 훅](../../../src/hooks/query/useGetMemberSettings.ts), [설정 변경 훅](../../../src/hooks/mutations/usePatchMemberSettings.ts), [종소리 훅](../../../src/page/TimerPage/hooks/useBellSound.ts), [i18n 초기화](../../../src/i18n.ts), [언어 선택기](../../../src/layout/components/header/LanguageSelector.tsx), [타이머 조작부 타입](../../../src/types/timerControl.ts), [타이머 조작부 설정 유틸](../../../src/util/timerControlSettings.ts), [설정 컨트롤러](../../../src/util/settingsController.ts)임.
 

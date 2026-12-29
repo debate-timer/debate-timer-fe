@@ -70,7 +70,7 @@ describe('설정 언어와 URL', () => {
         HttpResponse.json({
           language: 'en',
           volume: 0.8,
-          timerControl: { layout: 'DOCK', autoHide: false, hideDelay: 3 },
+          timerControl: { layout: 'DOCK', autoHide: false },
         }),
       ),
     );

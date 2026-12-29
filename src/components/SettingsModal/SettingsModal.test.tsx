@@ -197,7 +197,7 @@ it.each([false, true])(
         return HttpResponse.json({
           language: null,
           volume: 0.9,
-          timerControl: { layout: 'DOCK', autoHide: false, hideDelay: 3 },
+          timerControl: { layout: 'DOCK', autoHide: false },
         });
       }),
     );
