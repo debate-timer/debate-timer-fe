@@ -50,10 +50,11 @@ MP-02 구현·테스트·리뷰와 도크 개편 선행 설정 확장의 제품 
 
 | 필드 | 타입·허용값 | 기존 회원 마이그레이션 | 신규 회원 기본값 | 비회원 기본값 | 설정 모달 UI |
 | --- | --- | --- | --- | --- | --- |
-| `timerControl` | `{ layout, autoHide, hideDelay }` (중첩 객체) | 하위 필드 기준 적용 | 하위 필드 기준 적용 | 하위 필드 기준 적용 | 도크 조작부 설정 묶음 |
+| `timerControl` | `{ layout, autoHide }` (중첩 객체) | 하위 필드 기준 적용 | 하위 필드 기준 적용 | 하위 필드 기준 적용 | 도크 조작부 설정 묶음 |
 | `timerControl.layout` | `'CLASSIC' \| 'DOCK'` | `'CLASSIC'` | `'DOCK'` | `'DOCK'` | 레이아웃 선택 |
 | `timerControl.autoHide` | `boolean` | `false` (고정) | `false` (고정) | `false` (고정) | `ToggleButton` |
-| `timerControl.hideDelay` | `1 \| 2 \| 3 \| 4 \| 5` (정수, 1초 단위) | `3` | `3` | `3` | 노출하지 않음. 도크는 5초 고정으로 숨기고 이 값을 읽지 않음([SHARED-DEC-005](../decisions/shared.md#shared-dec-005--타이머-화면-도크-연결과-답변-시간-원형-게이지)) |
+
+도크 자동 숨김 지연은 5초로 고정하므로 `timerControl`에 지연 시간 필드를 두지 않음([SHARED-DEC-005](../decisions/shared.md#shared-dec-005--타이머-화면-도크-연결과-답변-시간-원형-게이지)). BE가 [BE PR #366](https://github.com/debate-timer/debate-timer-be/pull/366)에서 `hideDelay`를 DTO에서 제거해 FE도 타입·검증·비회원 저장소에서 제거했음.
 
 - **설정 모달 UI (구현):** `타이머 화면` 영역에 `타이머 조작부` 선택(`하단 도크`=`DOCK`, `기존 배치`=`CLASSIC`)을 두고, `DOCK`일 때만 `도크 자동 숨기기` 토글을 노출함. `CLASSIC`이면 자동 숨김 항목을 숨김.
 - **실행 중 즉시 전환:** 타이머 실행 중에 `timerControl.layout`을 변경하면 실행 상태를 유지한 채 즉시 조작부 UI를 전환함. 조작부 상세 동작은 [타이머 조작부 레이아웃](timer-control-layout.md)이 소유함.
@@ -138,7 +139,7 @@ URL·언어 감지와 동기화의 구현 계약은 [앱·라우팅·국제화](
 | 음량      | 빠른 조절·종소리·모달이 공용 값을 사용함               | MP-04에서 기본·피드백·사회자 투표의 설정 진입점을 연결했음    |
 | 언어 | 자동 캐시를 끄고 링크·저장 언어·직접 선택을 구분함 | 실제 브라우저 이력·인증 복귀 검증을 별도로 수행함 |
 | 설정 모달 | 일반 화면의 일반·문의·계정 영역을 구현함 | MP-04에서 타이머 설정을 연결했음. 청중은 언어·로그인만 제공함 |
-| 타이머 조작부 설정 | FE 전역 설정 데이터 계층에 `timerControl` (`layout`, `autoHide`, `hideDelay`)을 구현하고, `SettingsModal`에 레이아웃 선택과 도크 자동 숨기기를 노출했음(`#654`) | BE DTO 연동 및 실제 서버·재로그인 검증이 필요함. `hideDelay`는 노출하지 않으며 정리 여부는 BE 연동 때 정함 |
+| 타이머 조작부 설정 | FE 전역 설정 데이터 계층에 `timerControl` (`layout`, `autoHide`)을 구현하고, `SettingsModal`에 레이아웃 선택과 도크 자동 숨기기를 노출했음(`#654`) | BE DTO 연동 및 실제 서버·재로그인 검증이 필요함. `hideDelay`는 BE PR #366에 맞춰 제거했음 |
 
 근거는 [회원 API](../../../src/apis/apis/member.ts), [설정 조회 훅](../../../src/hooks/query/useGetMemberSettings.ts), [설정 변경 훅](../../../src/hooks/mutations/usePatchMemberSettings.ts), [종소리 훅](../../../src/page/TimerPage/hooks/useBellSound.ts), [i18n 초기화](../../../src/i18n.ts), [언어 선택기](../../../src/layout/components/header/LanguageSelector.tsx), [타이머 조작부 타입](../../../src/types/timerControl.ts), [타이머 조작부 설정 유틸](../../../src/util/timerControlSettings.ts), [설정 컨트롤러](../../../src/util/settingsController.ts)임.
 
