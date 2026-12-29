@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import RoundControlRow, { ROUND_CONTROL_COOLDOWN_MS } from './RoundControlRow';
 import { TimeBoxInfo } from '../../../types/type';
 
@@ -86,5 +87,34 @@ describe('RoundControlRow', () => {
 
     expect(onEvent).toHaveBeenCalledTimes(1);
     expect(onEvent).toHaveBeenCalledWith(expect.any(Function), 'BEFORE');
+  });
+
+  it.each([
+    ['다음 차례', 0],
+    ['이전 차례', 1],
+    ['토론 종료', 2],
+  ])(
+    '마우스로 누른 %s 버튼은 포커스를 풀어 이어지는 Space·Enter가 타이머 단축키로 가게 한다',
+    async (label, index) => {
+      // userEvent 내부 대기가 fake timer에 묶이지 않도록 실제 타이머로 클릭함
+      vi.useRealTimers();
+      const user = userEvent.setup();
+      setup(index);
+      const button = screen.getByRole('button', { name: label });
+
+      await user.click(button);
+
+      expect(button).not.toHaveFocus();
+    },
+  );
+
+  it('키보드로 누른 버튼은 포커스를 유지한다', () => {
+    setup(0);
+    const button = screen.getByRole('button', { name: '다음 차례' });
+    button.focus();
+
+    fireEvent.click(button, { detail: 0 });
+
+    expect(button).toHaveFocus();
   });
 });

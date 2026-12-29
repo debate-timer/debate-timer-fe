@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import DTLeftArrow from '../icons/LeftArrow';
 import DTRightArrow from '../icons/RightArrow';
@@ -6,7 +7,7 @@ type RoundControlButtonTypes = 'PREV' | 'NEXT' | 'DONE';
 
 interface RoundControlButtonProps {
   type: RoundControlButtonTypes;
-  onClick: () => void;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
 }
 
 export default function RoundControlButton({
@@ -17,7 +18,7 @@ export default function RoundControlButton({
   return (
     <button
       className="flex h-[50px] w-[150px] flex-row items-center justify-center space-x-2 rounded-full border-[1px] border-neutral-300 bg-neutral-200 hover:bg-brand lg:h-[60px] lg:w-[170px] xl:h-[68px] xl:w-[200px]"
-      onClick={() => onClick()}
+      onClick={(event) => onClick(event)}
     >
       {type === 'PREV' && (
         <>
