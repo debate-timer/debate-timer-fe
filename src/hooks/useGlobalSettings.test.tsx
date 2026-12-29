@@ -55,7 +55,7 @@ describe('전역 설정 상태 연결', () => {
         HttpResponse.json({
           language: 'en',
           volume: 0.8,
-          timerControl: { layout: 'DOCK', autoHide: false, hideDelay: 3 },
+          timerControl: { layout: 'DOCK', autoHide: false },
         }),
       ),
     );
@@ -88,7 +88,7 @@ describe('전역 설정 상태 연결', () => {
         return HttpResponse.json({
           language: 'en',
           volume: 0.3,
-          timerControl: { layout: 'DOCK', autoHide: false, hideDelay: 3 },
+          timerControl: { layout: 'DOCK', autoHide: false },
         });
       }),
     );
@@ -134,7 +134,6 @@ describe('전역 설정 타이머 조작부 연결', () => {
     expect(result.current.timerControl).toEqual({
       layout: 'DOCK',
       autoHide: false,
-      hideDelay: 3,
     });
     await act(async () => {
       result.current.controller.change({ timerControl: { autoHide: true } });
@@ -143,7 +142,6 @@ describe('전역 설정 타이머 조작부 연결', () => {
     expect(result.current.timerControl).toEqual({
       layout: 'DOCK',
       autoHide: true,
-      hideDelay: 3,
     });
     expect(localStorage.getItem('guest-settings-timer-control-auto-hide')).toBe(
       'true',
@@ -151,49 +149,41 @@ describe('전역 설정 타이머 조작부 연결', () => {
     expect(
       localStorage.getItem('guest-settings-timer-control-layout'),
     ).toBeNull();
-    expect(
-      localStorage.getItem('guest-settings-timer-control-hide-delay'),
-    ).toBeNull();
   });
 
   it('비회원 저장소 손상값은 기본값으로 복구하고 유효한 일부 키는 보존한다', () => {
     localStorage.setItem('guest-settings-timer-control-layout', 'UNKNOWN');
     localStorage.setItem('guest-settings-timer-control-auto-hide', 'yes');
-    localStorage.setItem('guest-settings-timer-control-hide-delay', '9');
     const { result, unmount } = renderHook(useGlobalSettings, {
       wrapper: createWrapper(),
     });
     expect(result.current.timerControl).toEqual({
       layout: 'DOCK',
       autoHide: false,
-      hideDelay: 3,
     });
 
     unmount();
     localStorage.clear();
     localStorage.setItem('guest-settings-timer-control-layout', 'CLASSIC');
-    localStorage.setItem('guest-settings-timer-control-hide-delay', '9');
     const { result: partialResult } = renderHook(useGlobalSettings, {
       wrapper: createWrapper(),
     });
     expect(partialResult.current.timerControl).toEqual({
       layout: 'CLASSIC',
       autoHide: false,
-      hideDelay: 3,
     });
   });
 
   it('기존 회원 로그인과 로그아웃 때 타이머 조작부 회원값과 비회원값을 분리한다', async () => {
     localStorage.setItem('guest-settings-timer-control-layout', 'DOCK');
     localStorage.setItem('guest-settings-timer-control-auto-hide', 'true');
-    localStorage.setItem('guest-settings-timer-control-hide-delay', '5');
     const patchBodies: unknown[] = [];
     server.use(
       http.get(`${ApiUrl.member}/settings`, () =>
         HttpResponse.json({
           language: 'en',
           volume: 0.8,
-          timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 2 },
+          timerControl: { layout: 'CLASSIC', autoHide: false },
         }),
       ),
       http.patch(`${ApiUrl.member}/settings`, async ({ request }) => {
@@ -201,7 +191,7 @@ describe('전역 설정 타이머 조작부 연결', () => {
         return HttpResponse.json({
           language: 'en',
           volume: 0.8,
-          timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 2 },
+          timerControl: { layout: 'CLASSIC', autoHide: false },
         });
       }),
     );
@@ -211,7 +201,6 @@ describe('전역 설정 타이머 조작부 연결', () => {
     expect(result.current.timerControl).toEqual({
       layout: 'DOCK',
       autoHide: true,
-      hideDelay: 5,
     });
     act(() => {
       setAccessToken('member-a');
@@ -221,7 +210,6 @@ describe('전역 설정 타이머 조작부 연결', () => {
       expect(result.current.timerControl).toEqual({
         layout: 'CLASSIC',
         autoHide: false,
-        hideDelay: 2,
       }),
     );
     expect(patchBodies).toEqual([]);
@@ -233,7 +221,6 @@ describe('전역 설정 타이머 조작부 연결', () => {
       expect(result.current.timerControl).toEqual({
         layout: 'DOCK',
         autoHide: true,
-        hideDelay: 5,
       }),
     );
     expect(patchBodies).toEqual([]);
@@ -253,7 +240,7 @@ describe('전역 설정 타이머 조작부 연결', () => {
         return HttpResponse.json({
           language: 'ko',
           volume: 0.4,
-          timerControl: { layout: 'CLASSIC', autoHide: true, hideDelay: 4 },
+          timerControl: { layout: 'CLASSIC', autoHide: true },
         });
       }),
     );
@@ -262,14 +249,13 @@ describe('전역 설정 타이머 조작부 연결', () => {
     });
     await waitFor(() => expect(result.current.loadStatus).toBe('error'));
     await act(async () => {
-      result.current.controller.change({ timerControl: { hideDelay: 4 } });
+      result.current.controller.change({ timerControl: { autoHide: true } });
       await result.current.controller.flush();
     });
-    expect(bodies).toEqual([{ timerControl: { hideDelay: 4 } }]);
+    expect(bodies).toEqual([{ timerControl: { autoHide: true } }]);
     expect(result.current.timerControl).toEqual({
       layout: 'CLASSIC',
       autoHide: true,
-      hideDelay: 4,
     });
   });
 
@@ -284,7 +270,7 @@ describe('전역 설정 타이머 조작부 연결', () => {
       });
     await act(async () => {
       result.current.controller.change({
-        timerControl: { layout: 'CLASSIC', autoHide: true, hideDelay: 2 },
+        timerControl: { layout: 'CLASSIC', autoHide: true },
       });
       await result.current.controller.flush();
     });
@@ -292,7 +278,6 @@ describe('전역 설정 타이머 조작부 연결', () => {
     expect(result.current.timerControl).toEqual({
       layout: 'CLASSIC',
       autoHide: true,
-      hideDelay: 2,
     });
     spy.mockRestore();
     await act(async () => {
@@ -305,9 +290,6 @@ describe('전역 설정 타이머 조작부 연결', () => {
     expect(localStorage.getItem('guest-settings-timer-control-auto-hide')).toBe(
       'true',
     );
-    expect(
-      localStorage.getItem('guest-settings-timer-control-hide-delay'),
-    ).toBe('2');
   });
 
   it('로그아웃 직전 호출 시 미저장 타이머 조작부 중첩 변경을 PATCH로 발행한다', async () => {
@@ -319,7 +301,7 @@ describe('전역 설정 타이머 조작부 연결', () => {
         HttpResponse.json({
           language: 'ko',
           volume: 0.5,
-          timerControl: { layout: 'DOCK', autoHide: false, hideDelay: 3 },
+          timerControl: { layout: 'DOCK', autoHide: false },
         }),
       ),
       http.patch(`${ApiUrl.member}/settings`, async ({ request }) => {
@@ -327,7 +309,7 @@ describe('전역 설정 타이머 조작부 연결', () => {
         return HttpResponse.json({
           language: 'ko',
           volume: 0.5,
-          timerControl: { layout: 'CLASSIC', autoHide: true, hideDelay: 3 },
+          timerControl: { layout: 'CLASSIC', autoHide: true },
         });
       }),
     );

@@ -32,7 +32,7 @@ describe('전역 설정 저장', () => {
     expect(controller.getSnapshot()).toEqual({
       language: null,
       volume: 0.5,
-      timerControl: { layout: 'DOCK', autoHide: false, hideDelay: 3 },
+      timerControl: { layout: 'DOCK', autoHide: false },
       status: 'saved',
     });
 
@@ -89,13 +89,13 @@ describe('전역 설정 저장', () => {
     controller.load({
       language: 'ko',
       volume: 0.2,
-      timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 5 },
+      timerControl: { layout: 'CLASSIC', autoHide: false },
     });
 
     expect(controller.getSnapshot()).toEqual({
       language: 'ko',
       volume: 0.2,
-      timerControl: { layout: 'CLASSIC', autoHide: true, hideDelay: 5 },
+      timerControl: { layout: 'CLASSIC', autoHide: true },
       status: 'pending',
     });
 
@@ -107,7 +107,7 @@ describe('전역 설정 저장', () => {
     const save = vi.fn().mockResolvedValue({
       language: null,
       volume: 0.5,
-      timerControl: { layout: 'CLASSIC', autoHide: true, hideDelay: 3 },
+      timerControl: { layout: 'CLASSIC', autoHide: true },
     });
     const controller = new SettingsController(save);
 
@@ -180,7 +180,7 @@ describe('전역 설정 저장', () => {
     const controller = new SettingsController(save);
     controller.change({ timerControl: { layout: 'DOCK' } });
     const done = controller.flush();
-    controller.change({ timerControl: { hideDelay: 5 } });
+    controller.change({ timerControl: { autoHide: true } });
 
     expect(save).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenNthCalledWith(1, {
@@ -190,32 +190,30 @@ describe('전역 설정 저장', () => {
     finishFirst({
       language: null,
       volume: 0.5,
-      timerControl: { layout: 'DOCK', autoHide: false, hideDelay: 3 },
+      timerControl: { layout: 'DOCK', autoHide: false },
     });
     await vi.waitFor(() => {
       expect(save).toHaveBeenCalledTimes(2);
     });
 
     expect(save).toHaveBeenNthCalledWith(2, {
-      timerControl: { hideDelay: 5 },
+      timerControl: { autoHide: true },
     });
     expect(controller.getSnapshot().timerControl).toEqual({
       layout: 'DOCK',
-      autoHide: false,
-      hideDelay: 5,
+      autoHide: true,
     });
 
     finishSecond({
       language: null,
       volume: 0.5,
-      timerControl: { layout: 'DOCK', autoHide: false, hideDelay: 5 },
+      timerControl: { layout: 'DOCK', autoHide: true },
     });
     await done;
 
     expect(controller.getSnapshot().timerControl).toEqual({
       layout: 'DOCK',
-      autoHide: false,
-      hideDelay: 5,
+      autoHide: true,
     });
     expect(controller.getSnapshot().status).toBe('saved');
 
@@ -326,13 +324,13 @@ describe('전역 설정 저장', () => {
     const issue = vi.fn(() => new Promise<never>(() => {}));
     const controller = new SettingsController(save, issue);
 
-    controller.change({ timerControl: { layout: 'DOCK', hideDelay: 2 } });
+    controller.change({ timerControl: { layout: 'DOCK' } });
     void controller.flush();
-    controller.change({ timerControl: { autoHide: true, hideDelay: 5 } });
+    controller.change({ timerControl: { autoHide: true } });
     controller.issueBeforeLogout();
 
     expect(issue).toHaveBeenCalledWith({
-      timerControl: { layout: 'DOCK', autoHide: true, hideDelay: 5 },
+      timerControl: { layout: 'DOCK', autoHide: true },
     });
 
     controller.dispose();
@@ -369,9 +367,9 @@ describe('전역 설정 저장', () => {
 
       controller.change({});
       controller.change({ timerControl: {} });
-      controller.change({ timerControl: { hideDelay: 6 as never } });
+      controller.change({ timerControl: { autoHide: 'yes' as never } });
       controller.change({
-        timerControl: { layout: 'CLASSIC', hideDelay: 0 as never },
+        timerControl: { layout: 'CLASSIC', autoHide: 0 as never },
       });
 
       await vi.advanceTimersByTimeAsync(1000);
@@ -392,12 +390,12 @@ describe('전역 설정 저장', () => {
       .mockResolvedValueOnce({
         language: null,
         volume: 0.5,
-        timerControl: { layout: 'DOCK', autoHide: true, hideDelay: 3 },
+        timerControl: { layout: 'DOCK', autoHide: true },
       })
       .mockResolvedValueOnce({
         language: null,
         volume: 0.5,
-        timerControl: { layout: 'DOCK', autoHide: false, hideDelay: 3 },
+        timerControl: { layout: 'DOCK', autoHide: false },
       });
     const controller = new SettingsController(save);
 
@@ -427,12 +425,11 @@ describe('비회원 localStorage 설정 저장소', () => {
 
     storage.setItem('guest-settings-timer-control-layout', 'INVALID');
     storage.setItem('guest-settings-timer-control-auto-hide', 'yes');
-    storage.setItem('guest-settings-timer-control-hide-delay', '9');
 
     expect(readGuestSettings()).toEqual({
       language: null,
       volume: 0.5,
-      timerControl: { layout: 'DOCK', autoHide: false, hideDelay: 3 },
+      timerControl: { layout: 'DOCK', autoHide: false },
     });
   });
 
@@ -443,22 +440,19 @@ describe('비회원 localStorage 설정 저장소', () => {
     const saved = await saveGuestSettings({
       language: 'en',
       volume: 0.8,
-      timerControl: { layout: 'CLASSIC', autoHide: true, hideDelay: 5 },
+      timerControl: { layout: 'CLASSIC', autoHide: true },
     });
 
     expect(saved).toEqual({
       language: 'en',
       volume: 0.8,
-      timerControl: { layout: 'CLASSIC', autoHide: true, hideDelay: 5 },
+      timerControl: { layout: 'CLASSIC', autoHide: true },
     });
     expect(storage.getItem('guest-settings-timer-control-layout')).toBe(
       'CLASSIC',
     );
     expect(storage.getItem('guest-settings-timer-control-auto-hide')).toBe(
       'true',
-    );
-    expect(storage.getItem('guest-settings-timer-control-hide-delay')).toBe(
-      '5',
     );
   });
 });

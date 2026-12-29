@@ -20,12 +20,12 @@ vi.mock('../../apis/apis/member', () => ({
 const SETTINGS_A: GetMemberSettingsResponseType = {
   language: 'ko',
   volume: 0.3,
-  timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 3 },
+  timerControl: { layout: 'CLASSIC', autoHide: false },
 };
 const SETTINGS_B: GetMemberSettingsResponseType = {
   language: 'en',
   volume: 0.8,
-  timerControl: { layout: 'DOCK', autoHide: true, hideDelay: 5 },
+  timerControl: { layout: 'DOCK', autoHide: true },
 };
 
 function createWrapper(client: QueryClient) {
@@ -168,11 +168,11 @@ describe('회원 설정 서버 상태', () => {
     });
     await act(async () => {
       await result.current.mutateAsync({
-        timerControl: { layout: 'DOCK', hideDelay: 5 },
+        timerControl: { layout: 'DOCK', autoHide: true },
       });
     });
     expect(patchMemberSettings).toHaveBeenCalledWith({
-      timerControl: { layout: 'DOCK', hideDelay: 5 },
+      timerControl: { layout: 'DOCK', autoHide: true },
     });
     expect(client.getQueryData(['MemberSettings', '1'])).toEqual(SETTINGS_B);
   });
@@ -237,7 +237,7 @@ describe('회원 설정 서버 상태', () => {
     await act(async () => {
       await expect(
         result.current.mutateAsync({
-          timerControl: { layout: 'DOCK', hideDelay: 5 },
+          timerControl: { layout: 'DOCK', autoHide: true },
         }),
       ).rejects.toBe(error);
     });
@@ -290,7 +290,7 @@ describe('회원 설정 서버 상태', () => {
       resolveA({
         language: 'ko',
         volume: 0.9,
-        timerControl: { layout: 'CLASSIC', autoHide: false, hideDelay: 3 },
+        timerControl: { layout: 'CLASSIC', autoHide: false },
       });
     });
     expect(client.getQueryData(['MemberSettings', '2'])).toEqual(SETTINGS_B);

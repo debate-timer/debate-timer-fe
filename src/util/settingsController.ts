@@ -20,8 +20,6 @@ const GUEST_TIMER_CONTROL_LAYOUT_STORAGE_KEY =
   'guest-settings-timer-control-layout';
 const GUEST_TIMER_CONTROL_AUTO_HIDE_STORAGE_KEY =
   'guest-settings-timer-control-auto-hide';
-const GUEST_TIMER_CONTROL_HIDE_DELAY_STORAGE_KEY =
-  'guest-settings-timer-control-hide-delay';
 
 export interface SettingsValues {
   language: SupportedLang | null;
@@ -340,9 +338,6 @@ export function readGuestSettings(): SettingsValues {
     timerControl: parseGuestTimerControlValues({
       layout: localStorage.getItem(GUEST_TIMER_CONTROL_LAYOUT_STORAGE_KEY),
       autoHide: localStorage.getItem(GUEST_TIMER_CONTROL_AUTO_HIDE_STORAGE_KEY),
-      hideDelay: localStorage.getItem(
-        GUEST_TIMER_CONTROL_HIDE_DELAY_STORAGE_KEY,
-      ),
     }),
   };
 }
@@ -369,13 +364,6 @@ export async function saveGuestSettings(
     localStorage.setItem(
       GUEST_TIMER_CONTROL_AUTO_HIDE_STORAGE_KEY,
       String(changes.timerControl.autoHide),
-    );
-  }
-
-  if (changes.timerControl?.hideDelay !== undefined) {
-    localStorage.setItem(
-      GUEST_TIMER_CONTROL_HIDE_DELAY_STORAGE_KEY,
-      String(changes.timerControl.hideDelay),
     );
   }
 

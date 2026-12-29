@@ -5,7 +5,6 @@ import {
   type TimerControlSettingsChanges,
 } from '../types/timerControl';
 import {
-  isTimerControlHideDelay,
   isTimerControlLayout,
   mergeTimerControlChanges,
   mergeTimerControlSettings,
@@ -31,28 +30,11 @@ describe('timerControlSettings 유틸리티', () => {
     );
   });
 
-  describe('isTimerControlHideDelay 자동 숨김 지연 판별 함수', () => {
-    it.each([1, 2, 3, 4, 5] as const)(
-      '유효한 지연 시간 %s초에 대해 true를 반환한다',
-      (delay) => {
-        expect(isTimerControlHideDelay(delay)).toBe(true);
-      },
-    );
-
-    it.each([0, 6, -1, 2.5, Number.NaN, Number.POSITIVE_INFINITY, '3', null])(
-      '유효하지 않은 값 %o에 대해 false를 반환한다',
-      (value) => {
-        expect(isTimerControlHideDelay(value)).toBe(false);
-      },
-    );
-  });
-
   describe('normalizeTimerControlSettings 설정 정규화 함수', () => {
     it('모든 필드가 유효한 객체를 정규화해 새 객체로 반환한다', () => {
       const input: TimerControlSettings = {
         layout: 'CLASSIC',
         autoHide: true,
-        hideDelay: 5,
       };
 
       const result = normalizeTimerControlSettings(input);
@@ -60,7 +42,6 @@ describe('timerControlSettings 유틸리티', () => {
       expect(result).toEqual({
         layout: 'CLASSIC',
         autoHide: true,
-        hideDelay: 5,
       });
       expect(result).not.toBe(input);
     });
@@ -79,13 +60,11 @@ describe('timerControlSettings 유틸리티', () => {
       const result = normalizeTimerControlSettings({
         layout: 'INVALID',
         autoHide: true,
-        hideDelay: 9,
       });
 
       expect(result).toEqual({
         layout: DEFAULT_TIMER_CONTROL_SETTINGS.layout,
         autoHide: true,
-        hideDelay: DEFAULT_TIMER_CONTROL_SETTINGS.hideDelay,
       });
     });
 
@@ -93,12 +72,11 @@ describe('timerControlSettings 유틸리티', () => {
       const customFallback: TimerControlSettings = {
         layout: 'CLASSIC',
         autoHide: true,
-        hideDelay: 4,
       };
 
       const fromNonObject = normalizeTimerControlSettings(null, customFallback);
       const fromPartialCorrupt = normalizeTimerControlSettings(
-        { layout: 'DOCK', autoHide: 'yes', hideDelay: 2.5 },
+        { layout: 'DOCK', autoHide: 'yes' },
         customFallback,
       );
 
@@ -107,16 +85,14 @@ describe('timerControlSettings 유틸리티', () => {
       expect(fromPartialCorrupt).toEqual({
         layout: 'DOCK',
         autoHide: true,
-        hideDelay: 4,
       });
     });
 
     it('입력 객체와 fallback 객체를 변경하지 않는다', () => {
-      const input = { layout: 'CLASSIC', autoHide: 'invalid', hideDelay: 2 };
+      const input = { layout: 'CLASSIC', autoHide: 'invalid' };
       const fallback: TimerControlSettings = {
         layout: 'DOCK',
         autoHide: false,
-        hideDelay: 3,
       };
 
       const result = normalizeTimerControlSettings(input, fallback);
@@ -125,12 +101,10 @@ describe('timerControlSettings 유틸리티', () => {
       expect(input).toEqual({
         layout: 'CLASSIC',
         autoHide: 'invalid',
-        hideDelay: 2,
       });
       expect(fallback).toEqual({
         layout: 'DOCK',
         autoHide: false,
-        hideDelay: 3,
       });
     });
   });
@@ -140,7 +114,6 @@ describe('timerControlSettings 유틸리티', () => {
       const base: TimerControlSettings = {
         layout: 'CLASSIC',
         autoHide: true,
-        hideDelay: 4,
       };
 
       const result = mergeTimerControlSettings(base);
@@ -153,18 +126,15 @@ describe('timerControlSettings 유틸리티', () => {
       const base: TimerControlSettings = {
         layout: 'DOCK',
         autoHide: false,
-        hideDelay: 3,
       };
 
       const result = mergeTimerControlSettings(base, {
         layout: 'CLASSIC',
-        hideDelay: 5,
       });
 
       expect(result).toEqual({
         layout: 'CLASSIC',
         autoHide: false,
-        hideDelay: 5,
       });
     });
 
@@ -172,7 +142,6 @@ describe('timerControlSettings 유틸리티', () => {
       const base: TimerControlSettings = {
         layout: 'DOCK',
         autoHide: true,
-        hideDelay: 2,
       };
 
       const result = mergeTimerControlSettings(base, { autoHide: false });
@@ -180,7 +149,6 @@ describe('timerControlSettings 유틸리티', () => {
       expect(result).toEqual({
         layout: 'DOCK',
         autoHide: false,
-        hideDelay: 2,
       });
     });
 
@@ -188,17 +156,15 @@ describe('timerControlSettings 유틸리티', () => {
       const base: TimerControlSettings = {
         layout: 'DOCK',
         autoHide: false,
-        hideDelay: 3,
       };
       const patch: TimerControlSettingsChanges = { layout: 'CLASSIC' };
 
       const result = mergeTimerControlSettings(base, patch);
-      result.hideDelay = 1;
+      result.autoHide = true;
 
       expect(base).toEqual({
         layout: 'DOCK',
         autoHide: false,
-        hideDelay: 3,
       });
       expect(patch).toEqual({ layout: 'CLASSIC' });
     });
@@ -219,14 +185,13 @@ describe('timerControlSettings 유틸리티', () => {
 
     it('동일 필드가 있으면 next 값으로 덮어쓴다', () => {
       const result = mergeTimerControlChanges(
-        { layout: 'CLASSIC', autoHide: true, hideDelay: 2 },
-        { autoHide: false, hideDelay: 5 },
+        { layout: 'CLASSIC', autoHide: true },
+        { autoHide: false },
       );
 
       expect(result).toEqual({
         layout: 'CLASSIC',
         autoHide: false,
-        hideDelay: 5,
       });
     });
 
@@ -239,7 +204,7 @@ describe('timerControlSettings 유틸리티', () => {
       expect(
         mergeTimerControlChanges(
           { layout: undefined },
-          { autoHide: undefined, hideDelay: undefined },
+          { autoHide: undefined },
         ),
       ).toBeUndefined();
     });
@@ -255,22 +220,16 @@ describe('timerControlSettings 유틸리티', () => {
         isValid: true,
         normalized: { autoHide: false },
       });
-      expect(validateTimerControlChanges({ hideDelay: 1 })).toEqual({
-        isValid: true,
-        normalized: { hideDelay: 1 },
-      });
       expect(
         validateTimerControlChanges({
           layout: 'DOCK',
           autoHide: true,
-          hideDelay: 5,
         }),
       ).toEqual({
         isValid: true,
         normalized: {
           layout: 'DOCK',
           autoHide: true,
-          hideDelay: 5,
         },
       });
     });
@@ -284,7 +243,6 @@ describe('timerControlSettings 유틸리티', () => {
         validateTimerControlChanges({
           layout: undefined,
           autoHide: undefined,
-          hideDelay: undefined,
         }),
       ).toEqual({
         isValid: true,
@@ -294,7 +252,7 @@ describe('timerControlSettings 유틸리티', () => {
 
     it('유효한 필드와 무효한 필드가 섞여 있으면 전체를 거절한다', () => {
       expect(
-        validateTimerControlChanges({ layout: 'DOCK', hideDelay: 6 }),
+        validateTimerControlChanges({ layout: 'DOCK', autoHide: 'yes' }),
       ).toEqual({ isValid: false });
     });
 
@@ -308,11 +266,8 @@ describe('timerControlSettings 유틸리티', () => {
       ['CLASSIC'],
       { autoHide: 'true' },
       { layout: 'classic' },
-      { hideDelay: 0 },
-      { hideDelay: '3' },
       { layout: null },
       { autoHide: null },
-      { hideDelay: null },
     ])('무효한 입력 %o는 거절한다', (value) => {
       expect(validateTimerControlChanges(value)).toEqual({ isValid: false });
     });
@@ -324,72 +279,63 @@ describe('timerControlSettings 유틸리티', () => {
         parseGuestTimerControlValues({
           layout: null,
           autoHide: null,
-          hideDelay: null,
         }),
       ).toEqual(DEFAULT_TIMER_CONTROL_SETTINGS);
     });
 
-    it('정상 문자열과 앞뒤 공백이 포함된 지연 시간 문자열을 파싱한다', () => {
+    it('정상 문자열을 파싱한다', () => {
       expect(
         parseGuestTimerControlValues({
           layout: 'CLASSIC',
           autoHide: 'true',
-          hideDelay: ' 4 ',
         }),
       ).toEqual({
         layout: 'CLASSIC',
         autoHide: true,
-        hideDelay: 4,
       });
 
       expect(
         parseGuestTimerControlValues({
           layout: 'DOCK',
           autoHide: 'false',
-          hideDelay: '5',
         }),
       ).toEqual({
         layout: 'DOCK',
         autoHide: false,
-        hideDelay: 5,
       });
     });
 
     it.each([
       {
-        raw: { layout: 'INVALID', autoHide: 'yes', hideDelay: '0' },
+        raw: { layout: 'INVALID', autoHide: 'yes' },
         expected: DEFAULT_TIMER_CONTROL_SETTINGS,
       },
       {
-        raw: { layout: 'CLASSIC', autoHide: '', hideDelay: '6' },
+        raw: { layout: 'CLASSIC', autoHide: '' },
         expected: {
           layout: 'CLASSIC',
           autoHide: DEFAULT_TIMER_CONTROL_SETTINGS.autoHide,
-          hideDelay: DEFAULT_TIMER_CONTROL_SETTINGS.hideDelay,
         },
       },
       {
-        raw: { layout: '', autoHide: 'true', hideDelay: '2.5' },
+        raw: { layout: '', autoHide: 'true' },
         expected: {
           layout: DEFAULT_TIMER_CONTROL_SETTINGS.layout,
           autoHide: true,
-          hideDelay: DEFAULT_TIMER_CONTROL_SETTINGS.hideDelay,
         },
       },
       {
-        raw: { layout: 'DOCK', autoHide: 'false', hideDelay: '3.0' },
+        raw: { layout: 'DOCK', autoHide: 'false' },
         expected: {
           layout: 'DOCK',
           autoHide: false,
-          hideDelay: DEFAULT_TIMER_CONTROL_SETTINGS.hideDelay,
         },
       },
       {
-        raw: { layout: 'INVALID', autoHide: 'true', hideDelay: '' },
+        raw: { layout: 'INVALID', autoHide: 'true' },
         expected: {
           layout: DEFAULT_TIMER_CONTROL_SETTINGS.layout,
           autoHide: true,
-          hideDelay: DEFAULT_TIMER_CONTROL_SETTINGS.hideDelay,
         },
       },
     ])(

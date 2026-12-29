@@ -1,14 +1,9 @@
 import {
   DEFAULT_TIMER_CONTROL_SETTINGS,
-  type TimerControlHideDelay,
   type TimerControlLayout,
   type TimerControlSettings,
   type TimerControlSettingsChanges,
 } from '../types/timerControl';
-
-const MIN_HIDE_DELAY = 1;
-const MAX_HIDE_DELAY = 5;
-const GUEST_HIDE_DELAY_REGEX = /^[1-5]$/;
 
 /** 타이머 조작부 변경값 검증 결과. */
 export type ValidateTimerControlChangesResult =
@@ -32,10 +27,6 @@ function buildDefinedChanges(
     normalized.autoHide = source.autoHide;
   }
 
-  if (source.hideDelay !== undefined) {
-    normalized.hideDelay = source.hideDelay;
-  }
-
   if (Object.keys(normalized).length === 0) {
     return undefined;
   }
@@ -55,43 +46,11 @@ function parseGuestAutoHide(rawValue: string | null): boolean {
   return DEFAULT_TIMER_CONTROL_SETTINGS.autoHide;
 }
 
-function parseGuestHideDelay(rawValue: string | null): TimerControlHideDelay {
-  if (rawValue === null) {
-    return DEFAULT_TIMER_CONTROL_SETTINGS.hideDelay;
-  }
-
-  const trimmed = rawValue.trim();
-
-  if (!GUEST_HIDE_DELAY_REGEX.test(trimmed)) {
-    return DEFAULT_TIMER_CONTROL_SETTINGS.hideDelay;
-  }
-
-  const parsed = Number(trimmed);
-
-  if (!isTimerControlHideDelay(parsed)) {
-    return DEFAULT_TIMER_CONTROL_SETTINGS.hideDelay;
-  }
-
-  return parsed;
-}
-
 /** 값이 유효한 타이머 조작부 레이아웃('CLASSIC' | 'DOCK')인지 판별함. */
 export function isTimerControlLayout(
   value: unknown,
 ): value is TimerControlLayout {
   return value === 'CLASSIC' || value === 'DOCK';
-}
-
-/** 값이 유효한 도크 자동 숨김 지연 시간(1~5 정수)인지 판별함. */
-export function isTimerControlHideDelay(
-  value: unknown,
-): value is TimerControlHideDelay {
-  return (
-    typeof value === 'number' &&
-    Number.isInteger(value) &&
-    value >= MIN_HIDE_DELAY &&
-    value <= MAX_HIDE_DELAY
-  );
 }
 
 /** 알 수 없는 입력값을 검증해 유효한 필드만 취하고 나머지는 fallback으로 채운 새 설정 객체를 반환함. */
@@ -107,9 +66,6 @@ export function normalizeTimerControlSettings(
     layout: isTimerControlLayout(value.layout) ? value.layout : fallback.layout,
     autoHide:
       typeof value.autoHide === 'boolean' ? value.autoHide : fallback.autoHide,
-    hideDelay: isTimerControlHideDelay(value.hideDelay)
-      ? value.hideDelay
-      : fallback.hideDelay,
   };
 }
 
@@ -125,7 +81,6 @@ export function mergeTimerControlSettings(
   return {
     layout: patch.layout !== undefined ? patch.layout : base.layout,
     autoHide: patch.autoHide !== undefined ? patch.autoHide : base.autoHide,
-    hideDelay: patch.hideDelay !== undefined ? patch.hideDelay : base.hideDelay,
   };
 }
 
@@ -137,7 +92,6 @@ export function mergeTimerControlChanges(
   return buildDefinedChanges({
     layout: next?.layout !== undefined ? next.layout : base?.layout,
     autoHide: next?.autoHide !== undefined ? next.autoHide : base?.autoHide,
-    hideDelay: next?.hideDelay !== undefined ? next.hideDelay : base?.hideDelay,
   });
 }
 
@@ -169,19 +123,9 @@ export function validateTimerControlChanges(
     autoHide = value.autoHide;
   }
 
-  let hideDelay: TimerControlHideDelay | undefined;
-
-  if (value.hideDelay !== undefined) {
-    if (!isTimerControlHideDelay(value.hideDelay)) {
-      return { isValid: false };
-    }
-
-    hideDelay = value.hideDelay;
-  }
-
   return {
     isValid: true,
-    normalized: buildDefinedChanges({ layout, autoHide, hideDelay }),
+    normalized: buildDefinedChanges({ layout, autoHide }),
   };
 }
 
@@ -189,13 +133,11 @@ export function validateTimerControlChanges(
 export function parseGuestTimerControlValues(raw: {
   layout: string | null;
   autoHide: string | null;
-  hideDelay: string | null;
 }): TimerControlSettings {
   return {
     layout: isTimerControlLayout(raw.layout)
       ? raw.layout
       : DEFAULT_TIMER_CONTROL_SETTINGS.layout,
     autoHide: parseGuestAutoHide(raw.autoHide),
-    hideDelay: parseGuestHideDelay(raw.hideDelay),
   };
 }
