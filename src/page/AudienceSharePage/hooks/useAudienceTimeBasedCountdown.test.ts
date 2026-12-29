@@ -284,6 +284,55 @@ describe('useAudienceTimeBasedCountdown', () => {
       expect(result.current.pros.isRunning).toBe(true);
     });
 
+    it('1회당 발언 시간을 모두 쓰고 넘겼다면 2초 이내라도 초기화한다', () => {
+      const { result, rerender } = renderHook(
+        ({ displayData }) =>
+          useAudienceTimeBasedCountdown({
+            displayData,
+            timePerTeam: 120,
+            timePerSpeaking: 30,
+          }),
+        {
+          initialProps: {
+            displayData: createDisplayData({
+              isRunning: true,
+              eventType: 'PLAY',
+              revision: 1,
+            }),
+          },
+        },
+      );
+
+      act(() => {
+        vi.advanceTimersByTime(30000);
+      });
+      rerender({
+        displayData: createDisplayData({
+          currentTeam: 'CONS',
+          isRunning: false,
+          eventType: 'TEAM_SWITCH',
+          prosTime: 0,
+          revision: 2,
+        }),
+      });
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      rerender({
+        displayData: createDisplayData({
+          currentTeam: 'PROS',
+          isRunning: false,
+          eventType: 'TEAM_SWITCH',
+          prosTime: null,
+          consTime: 30,
+          revision: 3,
+        }),
+      });
+
+      expect(result.current.pros.currentSpeakingRemainingTime).toBe(30);
+      expect(result.current.pros.totalRemainingTime).toBe(90);
+    });
+
     it('2초가 지났다면 1회당 발언 시간을 초기화한다', () => {
       const { result, rerender } = renderAfterSwitchToCons();
 

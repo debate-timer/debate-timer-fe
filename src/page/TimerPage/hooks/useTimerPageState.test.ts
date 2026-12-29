@@ -99,6 +99,31 @@ describe('useTimerPageState', () => {
       expect(result.current.timer1.isRunning).toBe(true);
     });
 
+    it('1회당 발언 시간을 모두 쓰고 넘겼다면 2초 이내에 되돌아와도 초기화한다', () => {
+      const { result } = renderTimerPageState();
+      act(() => {
+        result.current.timer1.startTimer();
+      });
+      act(() => {
+        vi.advanceTimersByTime(30000);
+      });
+      expect(result.current.timer1.speakingTimer).toBe(0);
+
+      act(() => {
+        result.current.switchCamp();
+      });
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      act(() => {
+        result.current.switchCamp();
+      });
+
+      expect(result.current.prosConsSelected).toBe('PROS');
+      expect(result.current.timer1.speakingTimer).toBe(30);
+      expect(result.current.timer1.totalTimer).toBe(90);
+    });
+
     it('정지 상태에서 2초 이내에 되돌아오면 남은 값을 유지한 채 정지한다', () => {
       const { result } = switchToConsAfterProsSpoke();
 
