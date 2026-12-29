@@ -220,6 +220,83 @@ describe('useAudienceTimeBasedCountdown', () => {
     expect(result.current.cons.currentSpeakingRemainingTime).toBe(29);
   });
 
+  describe('TEAM_SWITCH로 원래 팀에 되돌아올 때', () => {
+    // 찬성이 5초 발언하고 반대로 넘긴 상태를 만든다
+    function renderAfterSwitchToCons() {
+      const hook = renderHook(
+        ({ displayData }) =>
+          useAudienceTimeBasedCountdown({
+            displayData,
+            timePerTeam: 120,
+            timePerSpeaking: 30,
+          }),
+        {
+          initialProps: {
+            displayData: createDisplayData({
+              isRunning: true,
+              eventType: 'PLAY',
+              revision: 1,
+            }),
+          },
+        },
+      );
+
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      hook.rerender({
+        displayData: createDisplayData({
+          currentTeam: 'CONS',
+          isRunning: true,
+          eventType: 'TEAM_SWITCH',
+          prosTime: 25,
+          revision: 2,
+        }),
+      });
+      return hook;
+    }
+
+    function switchBackToPros(
+      rerender: ReturnType<typeof renderAfterSwitchToCons>['rerender'],
+    ) {
+      rerender({
+        displayData: createDisplayData({
+          currentTeam: 'PROS',
+          isRunning: true,
+          eventType: 'TEAM_SWITCH',
+          prosTime: null,
+          consTime: 29,
+          revision: 3,
+        }),
+      });
+    }
+
+    it('2초 이내라면 남긴 1회당 발언 시간을 이어서 사용한다', () => {
+      const { result, rerender } = renderAfterSwitchToCons();
+
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      switchBackToPros(rerender);
+
+      expect(result.current.pros.currentSpeakingRemainingTime).toBe(25);
+      expect(result.current.pros.totalRemainingTime).toBe(115);
+      expect(result.current.pros.isRunning).toBe(true);
+    });
+
+    it('2초가 지났다면 1회당 발언 시간을 초기화한다', () => {
+      const { result, rerender } = renderAfterSwitchToCons();
+
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      switchBackToPros(rerender);
+
+      expect(result.current.pros.currentSpeakingRemainingTime).toBe(30);
+      expect(result.current.pros.totalRemainingTime).toBe(115);
+    });
+  });
+
   it('설정 변경과 TEAM_SWITCH가 겹치면 새 팀 전체 시간을 새 설정값으로 표시한다', () => {
     const { result, rerender } = renderHook(
       ({ displayData, timePerTeam }) =>
