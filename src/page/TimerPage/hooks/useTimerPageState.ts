@@ -18,7 +18,7 @@ import {
 } from '../../../types/type';
 import { useTimerBackground } from './useTimerBackground';
 import useFullscreen from '../../../hooks/useFullscreen';
-import { shouldReuseSpeakingTime } from '../shouldReuseSpeakingTime';
+import { shouldReuseSpeakingTime } from '../../../util/shouldReuseSpeakingTime';
 
 const VOLUME_SCALE = 10;
 
