@@ -18,6 +18,7 @@ import {
 } from '../../../types/type';
 import { useTimerBackground } from './useTimerBackground';
 import useFullscreen from '../../../hooks/useFullscreen';
+import { shouldReuseSpeakingTime } from '../shouldReuseSpeakingTime';
 
 const VOLUME_SCALE = 10;
 
@@ -138,17 +139,34 @@ export function useTimerPageState(tableId: number): TimerPageLogics {
     // 4. 현재 타이머를 멈추기 전, 실행 중이었는지를 저장
     const wasRunning = currentTimer.isRunning;
 
-    // 5. 이제 현재 타이머를 정지하고...
-    currentTimer.pauseTimer();
+    // 5. 다음 팀이 발언권을 넘긴 뒤 2초 이내에 되돌아오는지 판단
+    //    - 실수나 짧은 첨언으로 전환한 경우 1회당 발언 시간을 초기화하지 않음
+    const isQuickReturn = shouldReuseSpeakingTime({
+      isSpeakingTimerAvailable: nextTimer.isSpeakingTimerAvailable,
+      speakingTimer: nextTimer.speakingTimer,
+      isOpponentDone,
+      lastYieldedAt: nextTimer.getLastYieldedAt(),
+      now: Date.now(),
+    });
 
-    // 6. 발언권을 다음 팀에게 넘김 (현재 발언권 가진 팀을 다음 팀으로 설정)
+    // 6. 이제 현재 타이머를 정지하고, 발언권을 넘긴 시각을 기록
+    currentTimer.pauseTimer();
+    currentTimer.markYielded();
+
+    // 7. 발언권을 다음 팀에게 넘김 (현재 발언권 가진 팀을 다음 팀으로 설정)
     setProsConsSelected(nextTeam);
 
-    if (wasRunning) {
-      // 7-1. 만약 타이머가 실행 중이었다면, 다음 타이머 초기화 후 즉시 시작
+    if (isQuickReturn) {
+      // 8-1. 빠르게 되돌아왔다면 남은 발언 시간을 그대로 이어서 사용
+      //      (실행 중이었을 때만 재개하고, 정지 중이었다면 남은 값만 유지)
+      if (wasRunning) {
+        nextTimer.startTimer();
+      }
+    } else if (wasRunning) {
+      // 8-2. 만약 타이머가 실행 중이었다면, 다음 타이머 초기화 후 즉시 시작
       nextTimer.resetAndStartTimer(isOpponentDone);
     } else {
-      // 7-1. 만약 타이머가 멈춰 있었다면, 다음 타이머 초기화만 진행
+      // 8-3. 만약 타이머가 멈춰 있었다면, 다음 타이머 초기화만 진행
       nextTimer.resetTimerForNextPhase(isOpponentDone);
     }
   }, [canSwitchCamp, prosConsSelected, timer1, timer2]);
