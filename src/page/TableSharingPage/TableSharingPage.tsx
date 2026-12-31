@@ -172,7 +172,6 @@ export default function TableSharingPage() {
     } else if (decodedData) {
       // On this case, getRepository() will automatically decide what data source to use
       processedKeyRef.current = effectKey;
-      sessionDebateTableRepository.deleteTable();
       sessionDebateTableRepository.addTable(decodedData).then(
         () => {
           // On success

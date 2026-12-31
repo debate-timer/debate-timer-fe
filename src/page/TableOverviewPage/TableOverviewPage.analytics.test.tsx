@@ -15,6 +15,7 @@ import { ApiUrl } from '../../apis/endpoints';
 import GlobalSettingsProvider from '../../components/GlobalSettingsProvider/GlobalSettingsProvider';
 import { SAMPLE_TABLE_DATA } from '../../constants/sample_table';
 import { server } from '../../mocks/server';
+import sessionDebateTableRepository from '../../repositories/SessionDebateTableRepository';
 import { analyticsManager } from '../../util/analytics';
 import {
   hasTeamSelectionOrigin,
@@ -179,11 +180,16 @@ describe('TableOverviewPage 분석 이벤트 추적', () => {
       expect(router.state.location.pathname).toBe('/composition'),
     );
 
-    // 편집 화면 저장 후 미리보기 화면이 다시 마운트되는 상황을 재현한다.
+    const guestTable = await sessionDebateTableRepository.getTable();
+    const editedName = '수정한 게스트 시간표';
+    await sessionDebateTableRepository.editTable({
+      ...guestTable,
+      info: { ...guestTable.info, name: editedName },
+    });
     await act(async () => {
       await router.navigate('/overview/customize/guest');
     });
-    await screen.findByText(SAMPLE_TABLE_DATA.info.name);
+    await screen.findByText(editedName);
     trackEventSpy.mockClear();
 
     await user.click(screen.getByRole('button', { name: '토론하기' }));
@@ -199,7 +205,7 @@ describe('TableOverviewPage 분석 이벤트 추적', () => {
     await act(async () => {
       await router.navigate('/overview/customize/guest');
     });
-    await screen.findByText(SAMPLE_TABLE_DATA.info.name);
+    await screen.findByText(editedName);
     trackEventSpy.mockClear();
 
     await user.click(screen.getByRole('button', { name: '토론하기' }));

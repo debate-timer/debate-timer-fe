@@ -9,6 +9,10 @@ import GlobalSettingsProvider from '../../components/GlobalSettingsProvider/Glob
 import apiDebateTableRepository from '../../repositories/ApiDebateTableRepository';
 import { DebateTableData } from '../../types/type';
 import { setAccessToken } from '../../util/accessToken';
+import {
+  hasTeamSelectionOrigin,
+  setTeamSelectionOrigin,
+} from '../../util/analytics/teamSelectionOrigin';
 import { encodeDebateTableData } from '../../util/arrayEncoding';
 import { GlobalPortal } from '../../util/GlobalPortal';
 import { setSessionCustomizeTableData } from '../../util/sessionStorage';
@@ -137,6 +141,12 @@ describe('테이블 공유 페이지', () => {
   });
 
   it('비회원 상태에서 +가 공백으로 변환된 유효 data로 진입하면 게스트 개요 화면으로 이동한다', async () => {
+    setSessionCustomizeTableData({
+      ...SAMPLE_TABLE,
+      info: { ...SAMPLE_TABLE.info, name: '기존 게스트 시간표' },
+    });
+    setTeamSelectionOrigin('guest');
+
     const legacyQuery = encodeLegacyQueryWithUnescapedPlus(SAMPLE_TABLE);
     expect(legacyQuery).toContain('+');
 
@@ -145,6 +155,28 @@ describe('테이블 공유 페이지', () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe('/overview/customize/guest'),
     );
+    expect(hasTeamSelectionOrigin('guest')).toBe(false);
+  });
+
+  it('회원이 공유 시간표를 게스트로 열면 이전 게스트 시간표의 팀 선정 이력을 지운다', async () => {
+    setAccessToken('token');
+    setSessionCustomizeTableData({
+      ...SAMPLE_TABLE,
+      info: { ...SAMPLE_TABLE.info, name: '기존 게스트 시간표' },
+    });
+    setTeamSelectionOrigin('guest');
+    const user = userEvent.setup();
+    const encoded = encodeDebateTableData(SAMPLE_TABLE);
+    const router = renderTableSharing(`/share?data=${encoded}`);
+
+    await user.click(
+      await screen.findByRole('button', { name: '비회원 상태로 토론하기' }),
+    );
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/overview/customize/guest'),
+    );
+    expect(hasTeamSelectionOrigin('guest')).toBe(false);
   });
 
   it('로그인 상태에서 data와 게스트 데이터가 모두 없으면 대시보드로 이동한다', async () => {

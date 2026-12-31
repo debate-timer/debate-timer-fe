@@ -25,7 +25,7 @@ class SessionDebateTableRepository implements DebateTableRepository {
   async editTable(
     data: PutDebateTableResponseType,
   ): Promise<PutDebateTableResponseType> {
-    return setSessionCustomizeTableData(data);
+    return setSessionCustomizeTableData(data, 'edit');
   }
 
   async deleteTable(): Promise<boolean> {
