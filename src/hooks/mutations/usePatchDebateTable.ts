@@ -1,22 +1,22 @@
-import { useMutation } from '@tanstack/react-query';
 import { patchDebateTableData } from '../../apis/apis/debateTable';
 import { PatchDebateTableResponseType } from '../../apis/responses/debateTable';
+import { usePreventDuplicateMutation } from './usePreventDuplicateMutation';
 
 interface PatchDebateTableParams {
   tableId: number;
 }
 
-export default function usePatchDebateTable(
-  onSuccess: (tableId: number) => void,
-) {
-  return useMutation<
+export default function usePatchDebateTable<
+  TVariables extends PatchDebateTableParams,
+>(onSuccess: (tableId: number, variables: TVariables) => void) {
+  return usePreventDuplicateMutation<
     PatchDebateTableResponseType,
     Error,
-    PatchDebateTableParams
+    TVariables
   >({
     mutationFn: async ({ tableId }) => patchDebateTableData(tableId),
-    onSuccess: (response: PatchDebateTableResponseType) => {
-      onSuccess(response.id);
+    onSuccess: (response, variables) => {
+      onSuccess(response.id, variables);
     },
     onError: (error) => {
       console.error('Error starting customize debate:', error);

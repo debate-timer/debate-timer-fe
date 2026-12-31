@@ -422,6 +422,53 @@ describe('TableOverviewPage 분석 이벤트 추적', () => {
     expect(hasTeamSelectionOrigin(1)).toBe(true);
   });
 
+  it('모달에서 시작한 PATCH 응답 전에 시간표를 바꿔도 요청 당시 시작 경로를 기록한다', async () => {
+    const onPatchReceived = vi.fn();
+    let releaseResponse = () => {};
+    const responseReady = new Promise<void>((resolve) => {
+      releaseResponse = resolve;
+    });
+    server.use(
+      http.patch(ApiUrl.customize + '/:tableId/debate', async ({ params }) => {
+        onPatchReceived();
+        await responseReady;
+        return HttpResponse.json({
+          id: Number(params.tableId),
+          ...SAMPLE_TABLE_DATA,
+        });
+      }),
+    );
+    const trackEventSpy = vi.spyOn(analyticsManager, 'trackEvent');
+    const user = userEvent.setup();
+    const router = renderWithRouter('/overview/customize/1');
+
+    await screen.findByText('나의 자유토론 테이블');
+    await user.click(screen.getByRole('button', { name: /팀 선정하기/ }));
+    await completeCoinToss();
+
+    try {
+      await user.click(
+        screen.getByRole('button', { name: '토론 바로 시작하기' }),
+      );
+      await waitFor(() => expect(onPatchReceived).toHaveBeenCalledOnce());
+      await act(async () => {
+        await router.navigate('/overview/customize/2');
+      });
+      expect(router.state.location.pathname).toBe('/overview/customize/2');
+    } finally {
+      releaseResponse();
+    }
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/table/customize/1'),
+    );
+    expect(trackEventSpy).toHaveBeenCalledWith('overview_debate_started', {
+      table_id: 1,
+      start_source: 'team_selection_modal',
+      has_completed_team_selection: true,
+    });
+  });
+
   it('다른 시간표로 이동하면 열려 있던 모달을 닫고 이전 시간표의 팀 선정 완료 상태가 누수되지 않는다', async () => {
     const trackEventSpy = vi.spyOn(analyticsManager, 'trackEvent');
     server.use(

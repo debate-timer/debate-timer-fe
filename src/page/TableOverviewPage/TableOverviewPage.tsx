@@ -39,6 +39,12 @@ import {
   type TeamSelectionTableId,
 } from '../../util/analytics/teamSelectionOrigin';
 
+interface StartDebateRequest {
+  tableId: number;
+  startSource: DebateStartSource;
+  hasCompletedTeamSelection: boolean;
+}
+
 // 토론 개요를 보여주고 공유, 수정, 시작 액션을 제공하는 페이지다.
 export default function TableOverviewPage() {
   const { t, i18n } = useTranslation();
@@ -50,12 +56,6 @@ export default function TableOverviewPage() {
   const [modalCoinState, setModalCoinState] = useState<CoinState>('initial');
   const prevIdRef = useRef(id);
   const hasCompletedTeamSelectionRef = useRef(false);
-  const isStartingRef = useRef(false);
-  const pendingStartContextRef = useRef<{
-    tableId: number;
-    startSource: DebateStartSource;
-    hasCompletedTeamSelection: boolean;
-  } | null>(null);
   const { trackEvent } = useAnalytics();
   const currentLang = i18n.resolvedLanguage ?? i18n.language;
   const lang = isSupportedLang(currentLang) ? currentLang : DEFAULT_LANG;
@@ -64,8 +64,6 @@ export default function TableOverviewPage() {
     if (prevIdRef.current !== id) {
       prevIdRef.current = id;
       hasCompletedTeamSelectionRef.current = false;
-      isStartingRef.current = false;
-      pendingStartContextRef.current = null;
       setModalCoinState('initial');
       closeModal();
     }
@@ -110,40 +108,20 @@ export default function TableOverviewPage() {
     isRefetching,
     isRefetchError,
   } = useGetDebateTableData(tableId);
-  const onModifyCustomizeTableData = usePatchDebateTable((startedTableId) => {
-    isStartingRef.current = false;
-    const pendingContext = pendingStartContextRef.current;
-    const hasMatchingPending =
-      pendingContext !== null && pendingContext.tableId === startedTableId;
-    if (hasMatchingPending) {
-      pendingStartContextRef.current = null;
-    }
-
-    const currentTableId: TeamSelectionTableId = isGuestFlow()
-      ? 'guest'
-      : tableId;
-    const isSameCurrentTable = currentTableId === startedTableId;
-    const hasCompletedTeamSelection = hasMatchingPending
-      ? pendingContext.hasCompletedTeamSelection
-      : (isSameCurrentTable && hasCompletedTeamSelectionRef.current) ||
-        hasTeamSelectionOrigin(startedTableId);
-    const startSource: DebateStartSource = hasMatchingPending
-      ? pendingContext.startSource
-      : hasCompletedTeamSelection
-        ? 'direct_after_team_selection'
-        : 'direct';
-
-    trackEvent('overview_debate_started', {
-      table_id: startedTableId,
-      start_source: startSource,
-      has_completed_team_selection: hasCompletedTeamSelection,
-    });
-    clearTeamSelectionOrigin(startedTableId);
-    if (isSameCurrentTable) {
-      hasCompletedTeamSelectionRef.current = false;
-    }
-    navigate(buildLangPath(`/table/customize/${startedTableId}`, lang));
-  });
+  const onModifyCustomizeTableData = usePatchDebateTable<StartDebateRequest>(
+    (startedTableId, request) => {
+      trackEvent('overview_debate_started', {
+        table_id: startedTableId,
+        start_source: request.startSource,
+        has_completed_team_selection: request.hasCompletedTeamSelection,
+      });
+      clearTeamSelectionOrigin(request.tableId);
+      if (!isGuestFlow() && tableId === request.tableId) {
+        hasCompletedTeamSelectionRef.current = false;
+      }
+      navigate(buildLangPath(`/table/customize/${startedTableId}`, lang));
+    },
+  );
 
   // 공유 모달 열기와 링크 생성 로직을 함께 제공한다.
   const { openShareModal, TableShareModal } = useTableShare(tableId);
@@ -154,19 +132,15 @@ export default function TableOverviewPage() {
 
   // 토론 시작하기 핸들러
   const handleStartDebate = (trigger: 'direct' | 'team_selection_modal') => {
-    if (
-      !isGuestFlow() &&
-      (isStartingRef.current || onModifyCustomizeTableData.isPending)
-    ) {
+    const isGuest = isGuestFlow();
+    if (!isGuest && onModifyCustomizeTableData.isPending) {
       return;
     }
 
     // 시간표에서 토론을 새로 시작하므로 이전 진행의 팀별 작전 시간 사용 기록을 비움
     clearTimeoutUsage(id ?? '');
 
-    const currentTableId: TeamSelectionTableId = isGuestFlow()
-      ? 'guest'
-      : tableId;
+    const currentTableId: TeamSelectionTableId = isGuest ? 'guest' : tableId;
     const hasCompletedTeamSelection =
       trigger === 'team_selection_modal' ||
       hasCompletedTeamSelectionRef.current ||
@@ -178,7 +152,7 @@ export default function TableOverviewPage() {
           ? 'direct_after_team_selection'
           : 'direct';
 
-    if (isGuestFlow()) {
+    if (isGuest) {
       trackEvent('overview_debate_started', {
         table_id: 'guest',
         start_source: startSource,
@@ -188,20 +162,11 @@ export default function TableOverviewPage() {
       hasCompletedTeamSelectionRef.current = false;
       navigate(buildLangPath('/table/customize/guest', lang));
     } else {
-      isStartingRef.current = true;
-      pendingStartContextRef.current = {
+      onModifyCustomizeTableData.mutate({
         tableId,
         startSource,
         hasCompletedTeamSelection,
-      };
-      onModifyCustomizeTableData.mutate(
-        { tableId },
-        {
-          onSettled: () => {
-            isStartingRef.current = false;
-          },
-        },
-      );
+      });
     }
   };
 
