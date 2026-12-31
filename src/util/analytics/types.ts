@@ -101,6 +101,33 @@ export interface FeedbackTimerStartedProperties {
   table_id: number;
 }
 
+/** 시간표 미리보기에서 토론 시작 진입 경로 */
+export type DebateStartSource =
+  'direct' | 'team_selection_modal' | 'direct_after_team_selection';
+
+/** 시간표 미리보기에서 토론 시작 이벤트 속성 */
+export interface OverviewDebateStartedProperties {
+  table_id: number | 'guest';
+  start_source: DebateStartSource;
+  has_completed_team_selection: boolean;
+}
+
+/** 팀 선정 모달 열기 이벤트 속성 */
+export interface TeamSelectionOpenedProperties {
+  table_id: number | 'guest';
+}
+
+/** 팀 선정(동전 던지기) 완료 이벤트 속성 */
+export interface TeamSelectionCompletedProperties {
+  table_id: number | 'guest';
+  coin_result: 'front' | 'back';
+}
+
+/** 팀 선정 결과에서 토론 정보 수정 클릭 이벤트 속성 */
+export interface TeamSelectionEditClickedProperties {
+  table_id: number | 'guest';
+}
+
 /** 이벤트 이름 → 속성 타입 매핑 */
 export interface AnalyticsEventMap {
   page_view: PageViewProperties;
@@ -118,6 +145,10 @@ export interface AnalyticsEventMap {
   poll_voted: PollVotedProperties;
   poll_result_viewed: PollResultViewedProperties;
   feedback_timer_started: FeedbackTimerStartedProperties;
+  overview_debate_started: OverviewDebateStartedProperties;
+  team_selection_opened: TeamSelectionOpenedProperties;
+  team_selection_completed: TeamSelectionCompletedProperties;
+  team_selection_edit_clicked: TeamSelectionEditClickedProperties;
 }
 
 /** 이벤트 이름 유니온 타입 */

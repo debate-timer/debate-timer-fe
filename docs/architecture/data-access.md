@@ -104,8 +104,10 @@ ID를 붙여 `request<GetChairmanTokenResponseType>('GET', endpoint, null, null)
 인스턴스로 제공됨. `useGetDebateTableData`는 게스트 흐름이 아니면 양의 정수 ID만
 조회하며, fetch 시점에 게스트 세션이 없고 ID도 유효하지 않으면 서버 요청 없이
 실패 처리함. 조회할 수 없는 ID로 들어온 개요·수정 화면은 오류 화면을 보여줌.
-게스트 테이블 세션 저장의 브라우저 경계는 `src/util/sessionStorage.ts`가 소유함. 토론 기록은
-서버가 다기기 녹음 턴으로 만들며 FE는 기록 초안을 저장·제출하지 않음. 사회자 탭의
+게스트 테이블 세션 저장의 브라우저 경계는 [세션 저장 유틸리티](../../src/util/sessionStorage.ts)가 소유함.
+새 게스트 시간표를 저장하거나 기존 게스트 시간표를 삭제하면 이전 게스트 시간표의 팀 선정 완료 이력을 지움. 같은 시간표를 편집해 저장하면 이력을 유지함.
+
+토론 기록은 서버가 다기기 녹음 턴으로 만들며 FE는 기록 초안을 저장·제출하지 않음. 사회자 탭의
 녹음 세션 정보는 `src/util/recordingStorageV2.ts`가 테이블별 키로 소유하고, 종료
 화면의 `useMultiDeviceTranscriptResult`가 그 세션을 끝낸 뒤 서버의 속기록 생성
 상태를 조회함. 흐름은 [멀티 디바이스 속기록](../wiki/feature/transcript-multi-device.md#기본-동작)을 따름.
